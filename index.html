@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>SC Contested Zone: Real-Time Sync v11.1</title>
+    <title>Star Citizen Contested Zone Ship List and Ship Parts + Squad Timer</title>
     <style>
         :root {
             --terminal-orange: #FF8C00;
@@ -73,11 +73,113 @@
 
         .conn-lamp { width: 12px; height: 12px; border-radius: 50%; background: #222; flex-shrink: 0; }
         .lamp-ok { background: var(--success-green); box-shadow: 0 0 10px var(--success-green); }
+
+        /* --- TABS --- */
+        /* The original .sync-header is sticky with z-index 100. A separate
+           tab bar below it slides UNDER that header on scroll and stops
+           receiving clicks (they land on SQUAD_CODE instead). So the header
+           and the tab bar share one sticky wrapper and move together. */
+        .sticky-top { position: sticky; top: 0; z-index: 100; background: #000; margin-bottom: 15px; }
+        .sticky-top .sync-header { position: static; margin-bottom: 0; }
+        .sticky-top .tab-bar { margin-bottom: 0; }
+
+        .tab-bar { display: flex; gap: 0; border-bottom: 2px solid var(--terminal-orange); margin-bottom: 15px; flex-wrap: wrap; }
+        .tab-btn {
+            background: #080808; border: 1px solid #333; border-bottom: none; color: #777;
+            padding: 12px 20px; cursor: pointer; text-transform: uppercase; font-size: 12px;
+            font-weight: 900; letter-spacing: 1px; font-family: 'Courier New', monospace;
+        }
+        .tab-btn:hover { color: #fff; }
+        .tab-btn.active { background: rgba(255,140,0,0.12); color: var(--terminal-orange); border-color: var(--terminal-orange); }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        /* --- INTEL TAB --- */
+        .intel-note { border: 1px solid #222; background: #050505; padding: 12px; font-size: 11px; color: #777; line-height: 1.6; margin-bottom: 15px; }
+        .intel-note b { color: var(--terminal-orange); }
+        .intel-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 15px; align-items: center; }
+        .intel-search { background: #000; border: 1px solid #444; color: var(--terminal-orange); padding: 10px; font-size: 13px; outline: none; flex: 1; min-width: 180px; font-family: 'Courier New', monospace; }
+
+        .ship-card { border: 1px solid var(--terminal-border); background: rgba(10,10,10,0.8); margin-bottom: 10px; }
+        .ship-head { display: flex; align-items: center; gap: 10px; padding: 12px; cursor: pointer; flex-wrap: wrap; }
+        .ship-head:hover { background: rgba(255,140,0,0.06); }
+        .ship-chance { font-size: 20px; font-weight: 900; color: var(--terminal-orange); min-width: 62px; font-variant-numeric: tabular-nums; }
+        .ship-name { font-size: 14px; font-weight: 900; letter-spacing: 1px; flex: 1; min-width: 160px; }
+        .ship-manu { display: block; font-size: 10px; color: #666; font-weight: normal; letter-spacing: 0; margin-top: 2px; }
+        .flav { font-size: 10px; padding: 4px 8px; border: 1px solid #444; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+        .flav-military { color: #ff6b6b; border-color: #ff6b6b; }
+        .flav-stealth  { color: var(--intel-blue); border-color: var(--intel-blue); }
+        .flav-both     { color: #b388ff; border-color: #b388ff; }
+        .ship-toggle { color: #555; font-size: 16px; }
+
+        .ship-body { display: none; border-top: 1px solid #222; padding: 12px; }
+        .ship-card.open .ship-body { display: block; }
+        .ship-card.open .ship-toggle { color: var(--terminal-orange); }
+
+        .comp-group { margin-bottom: 12px; }
+        .comp-cat { font-size: 10px; color: var(--terminal-orange); text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid #222; padding-bottom: 4px; margin-bottom: 6px; }
+        .comp-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 8px; background: #0d0d0d; margin-bottom: 4px; font-size: 12px; border-left: 3px solid #333; }
+        .comp-row .cn { color: #ddd; }
+        .comp-row .meta { color: #666; font-size: 10px; white-space: nowrap; }
+        .comp-count { color: var(--success-green); font-weight: bold; }
+        .bespoke { color: #777; font-style: italic; }
+
+        .idx-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .idx-table th { text-align: left; color: var(--terminal-orange); font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid #333; padding: 8px 6px; }
+        .idx-table td { padding: 7px 6px; border-bottom: 1px solid #151515; vertical-align: top; }
+        .idx-table tr:hover td { background: rgba(255,140,0,0.04); }
+        .idx-ships { color: #666; font-size: 10px; }
+        .scroll-x { overflow-x: auto; }
+
+        .share { color: var(--success-green); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .statcell { color: #999; font-size: 10px; line-height: 1.7; min-width: 200px; }
+        .statcell .sk { color: #5a5a5a; text-transform: uppercase; letter-spacing: 0.5px; }
+        #loot-table td { vertical-align: top; }
+
+        .sec-head { background: #111; padding: 8px 12px; font-size: 12px; font-weight: 900; letter-spacing: 1.5px; border-left: 5px solid var(--terminal-orange); margin: 25px 0 10px; text-transform: uppercase; }
+
+        /* --- STANDALONE SEO BAND (hidden when embedded, see build script) --- */
+        .is-framed .seo-band { display: none !important; }
+        .seo-band { max-width: 1100px; margin: 0 auto; padding: 22px 16px; color: #cfcfcf; line-height: 1.65; }
+        .seo-band h1 { color: var(--terminal-orange); font-size: 1.5em; margin: 0 0 8px; letter-spacing: 0.5px; }
+        .seo-band h2 { color: var(--terminal-orange); font-size: 1.1em; margin: 1.4em 0 0.4em; letter-spacing: 1px; text-transform: uppercase; }
+        .seo-band h3 { color: #fff; font-size: 1em; margin: 1.1em 0 0.3em; }
+        .seo-band p, .seo-band li { font-size: 13px; }
+        .seo-band ul, .seo-band ol { margin: 0.4em 0 1em 1.2em; }
+        .seo-band li { margin-bottom: 5px; }
+        .seo-band a { color: var(--terminal-orange); }
+        .seo-band .lede { font-size: 14px; color: #eee; }
+        .seo-band hr { border: none; border-top: 1px solid #222; margin: 22px 0; }
+        .seo-foot { border-top: 2px solid var(--terminal-orange); margin-top: 10px; background: #050505; }
     </style>
+    <meta name="description" content="Star Citizen contested zone ship list and ship parts from the Executive Hangar reward pool, with real drop chances, plus a live squad timer for Pyro.">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="canonical" href="https://quattrobaje3na-png.github.io/SC-Contested-Zone-Cloud-Sync-Real-Time-Squad-Timer-Inventory-Dashboard/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Star Citizen Contested Zone Ship List and Ship Parts + Squad Timer">
+    <meta property="og:description" content="Star Citizen contested zone ship list and ship parts from the Executive Hangar reward pool, with real drop chances, plus a live squad timer for Pyro.">
+    <meta property="og:url" content="https://quattrobaje3na-png.github.io/SC-Contested-Zone-Cloud-Sync-Real-Time-Squad-Timer-Inventory-Dashboard/">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Star Citizen Contested Zone Ship List and Ship Parts + Squad Timer">
+    <meta name="twitter:description" content="Star Citizen contested zone ship list and ship parts from the Executive Hangar reward pool, with real drop chances, plus a live squad timer for Pyro.">
+    <script>if (window.self !== window.top) document.documentElement.className += ' is-framed';</script>
 </head>
 <body>
 
+<header class="seo-band">
+    <h1>Star Citizen Contested Zone Ship List, Ship Parts and Squad Timer</h1>
+    <p class="lede">
+        A free, no-signup tool for Pyro contested zones. The Intel tab is a complete Star Citizen contested
+        zone ship list: every ship the Executive Hangar can reward, its real drop chance, and the ship parts
+        each one arrives fitted with, plus the components that spawn as loot in the reward room. The Ops tab
+        is a live squad board where everyone types the same code to share comp board timers, supervisor key
+        timers and who is carrying which item.
+    </p>
+</header>
+
+
 <div class="dashboard-container">
+    <div class="sticky-top">
     <div class="sync-header">
         <div id="indicator" class="conn-lamp"></div>
         <input type="text" id="squad-code" class="header-input" placeholder="SQUAD_CODE">
@@ -85,6 +187,14 @@
         <button class="btn-terminal" style="width:auto; padding: 0 15px;" onclick="syncWithCloud()">[ SYNC ]</button>
     </div>
 
+
+        <div class="tab-bar">
+            <button class="tab-btn active" data-tab="tab-ops" onclick="showTab('tab-ops')">[ OPS_DASHBOARD ]</button>
+            <button class="tab-btn" data-tab="tab-intel" onclick="showTab('tab-intel')">[ EXEC_HANGAR_INTEL ]</button>
+        </div>
+    </div>
+
+    <div id="tab-ops" class="tab-panel active">
     <div id="mission-banner">[ MISSION_READY: FULL SET DETECTED ]</div>
 
     <div class="main-grid">
@@ -173,6 +283,501 @@
             <button class="btn-terminal" style="width:auto; padding: 0 15px; border-color:#555; color:#888;" onclick="saveCustomDB()">[ OVERRIDE_DATABASE ]</button>
             <button class="btn-terminal" style="width:auto; padding: 0 15px; border-color:#555; color:#888;" onclick="resetDB()">[ RESTORE_DEFAULT ]</button>
         </div>
+    </div>
+    </div>
+
+    <div id="tab-intel" class="tab-panel">
+        <div class="intel-note">
+            <b>EXECUTIVE HANGAR REWARD POOL</b> &mdash; every ship the Executive Hangar reward terminal can hand
+            out, with its real weighted drop chance, and the components each one comes fitted with.<br><br>
+            Read directly out of the game's own <b>4.9.188.23497 sc-alpha-4.9.0</b> record files:
+            the <code>CZ_RewardTerminal_ExecHangar</code> entity placed in the hangar declares a 13-entry
+            weighted <code>rewardPool</code>; each entry resolves to a ship record, and that record's default
+            loadout gives the fitted components. Weights total exactly 100%.<br><br>
+            Every hull appears in a <span class="flav-military">MILITARY</span> and a
+            <span class="flav-stealth">STEALTH</span> flavour that differ only in components &mdash; same
+            airframe, different shield / power plant / cooler / quantum drive.
+            <span class="bespoke">Italic</span> entries are bespoke ship-specific parts with no separate
+            catalogue name.
+        </div>
+
+        <div class="intel-toolbar">
+            <input type="text" id="intel-search" class="intel-search" placeholder="FILTER_BY_SHIP_OR_COMPONENT" oninput="filterIntel(this.value)">
+            <button class="btn-terminal" style="width:auto; padding:0 15px;" onclick="toggleAll(true)">[ EXPAND_ALL ]</button>
+            <button class="btn-terminal" style="width:auto; padding:0 15px;" onclick="toggleAll(false)">[ COLLAPSE_ALL ]</button>
+        </div>
+
+        <div class="sec-head">Contested Zone Ship List &mdash; Executive Hangar rewards by drop chance</div>
+        <div id="ship-list">
+            <div class="ship-card" data-search="guardian mx mirai military polar permafrost comfortair guardian mx missile rack  ignite ii missile bolide xl-1 epier coverall weapon_rack_4_slots_mrai_guardian_mx_ext attrition-4 repeater">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">20%</span>
+                    <span class="ship-name">Guardian MX
+                        <span class="ship-manu">Mirai</span>
+                    </span>
+                    <span class="flav flav-military">Military</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn bespoke">4 Slots MRAI Guardian MX Ext</span><span class="meta">G1</span></div><div class="comp-row"><span class="cn">Attrition-4 Repeater <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Hurston Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">Guardian MX Missile Rack  <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Tumbril Land Systems</span></div><div class="comp-row"><span class="cn">Ignite II Missile <span class="comp-count">x24</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">CoverAll <span class="comp-count">x2</span></span><span class="meta">S2 / G2 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Bolide</span><span class="meta">S2 / G2 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Polar</span><span class="meta">S1 / G2 / Military / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">Permafrost</span><span class="meta">S2 / G2 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">XL-1</span><span class="meta">S2 / G1 / Wei-Tek</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Epier</span><span class="meta">S2 / G3 / Military / GNP</span></div></div><div class="comp-group"><div class="comp-cat">Life Support</div><div class="comp-row"><span class="cn">ComfortAir</span><span class="meta">S1 / G3 / Civilian / Tyler Design &amp; Tech</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="meteor roberts space industries military polar explorer comfortair msd-322 missile rack dominator ii missile msd-414 missile rack raptor iv missile charger siren ecouter forcewall m5a cannon leonids cannon">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">20%</span>
+                    <span class="ship-name">Meteor
+                        <span class="ship-manu">Roberts Space Industries</span>
+                    </span>
+                    <span class="flav flav-military">Military</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">M5A Cannon <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Leonids Cannon <span class="comp-count">x2</span></span><span class="meta">S5 / G1 / Roberts Space Industries</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">MSD-322 Missile Rack <span class="comp-count">x2</span></span><span class="meta">S3 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Dominator II Missile <span class="comp-count">x4</span></span><span class="meta">S2 / G1 / Talon</span></div><div class="comp-row"><span class="cn">MSD-414 Missile Rack <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Raptor IV Missile <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Talon</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">ForceWall <span class="comp-count">x2</span></span><span class="meta">S1 / G2 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Charger</span><span class="meta">S1 / G4 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Polar <span class="comp-count">x2</span></span><span class="meta">S1 / G2 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Siren</span><span class="meta">S1 / G2 / Wei-Tek</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Explorer</span><span class="meta">S1 / G1 / Civilian / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Ecouter</span><span class="meta">S1 / G3 / Military / GNP</span></div></div><div class="comp-group"><div class="comp-cat">Life Support</div><div class="comp-row"><span class="cn">ComfortAir</span><span class="meta">S1 / G3 / Civilian / Tyler Design &amp; Tech</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="scorpius roberts space industries stealth snowblind slipstream spectre umbra remote turret cf-337 panther repeater">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">10%</span>
+                    <span class="ship-name">Scorpius
+                        <span class="ship-manu">Roberts Space Industries</span>
+                    </span>
+                    <span class="flav flav-stealth">Stealth</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">CF-337 Panther Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Klaus &amp; Werner</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Remote Turret</span><span class="meta">S3 / G1 / Roberts Space Industries</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Umbra</span><span class="meta">S2 / G1 / Stealth / Ascension Astro</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Slipstream <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">SnowBlind <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Spectre</span><span class="meta">S1 / G1 / RAMP Corporation</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="corsair drake interplanetary military avalanche excelsior comfortair plus msd-423 missile rack arrester iii missile luxcore huracan chernykh fr-86 manned turret remote turret cf-227 badger repeater m6a cannon m7a cannon ndb-28 repeater weapon_rack_drak_corsair weapon_rack_drak_corsair_largeweapons">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">5%</span>
+                    <span class="ship-name">Corsair
+                        <span class="ship-manu">Drake Interplanetary</span>
+                    </span>
+                    <span class="flav flav-military">Military</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">CF-227 Badger Repeater <span class="comp-count">x4</span></span><span class="meta">S2 / G1 / Klaus &amp; Werner</span></div><div class="comp-row"><span class="cn">M6A Cannon <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">M7A Cannon <span class="comp-count">x2</span></span><span class="meta">S5 / G1 / Behring</span></div><div class="comp-row"><span class="cn">NDB-28 Repeater <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn bespoke">DRAK Corsair <span class="comp-count">x3</span></span><span class="meta">G1</span></div><div class="comp-row"><span class="cn bespoke">DRAK Corsair LargeWeapons</span><span class="meta">G1</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Manned Turret <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Drake Interplanetary</span></div><div class="comp-row"><span class="cn">Remote Turret</span><span class="meta">S4 / G1 / Drake Interplanetary</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">MSD-423 Missile Rack <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Arrester III Missile <span class="comp-count">x8</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">FR-86</span><span class="meta">S3 / G1 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">LuxCore <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Competition / ACOM</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Avalanche <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Huracan</span><span class="meta">S2 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Excelsior</span><span class="meta">S2 / G3 / Civilian / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Chernykh</span><span class="meta">S2 / G3 / Civilian / WillsOp</span></div></div><div class="comp-group"><div class="comp-cat">Life Support</div><div class="comp-row"><span class="cn">ComfortAir Plus</span><span class="meta">S2 / G3 / Civilian / Tyler Design &amp; Tech</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="corsair drake interplanetary stealth / industrial nightfall excelsior comfortair plus msd-423 missile rack arrester iii missile eclipse huracan chernykh parapet manned turret remote turret cf-227 badger repeater m6a cannon m7a cannon ndb-28 repeater weapon_rack_drak_corsair weapon_rack_drak_corsair_largeweapons">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">5%</span>
+                    <span class="ship-name">Corsair
+                        <span class="ship-manu">Drake Interplanetary</span>
+                    </span>
+                    <span class="flav flav-both">Stealth / Industrial</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">CF-227 Badger Repeater <span class="comp-count">x5</span></span><span class="meta">S2 / G1 / Klaus &amp; Werner</span></div><div class="comp-row"><span class="cn">M6A Cannon <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">M7A Cannon <span class="comp-count">x2</span></span><span class="meta">S5 / G1 / Behring</span></div><div class="comp-row"><span class="cn">NDB-28 Repeater</span><span class="meta">S2 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn bespoke">DRAK Corsair <span class="comp-count">x3</span></span><span class="meta">G1</span></div><div class="comp-row"><span class="cn bespoke">DRAK Corsair LargeWeapons</span><span class="meta">G1</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Manned Turret <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Drake Interplanetary</span></div><div class="comp-row"><span class="cn">Remote Turret</span><span class="meta">S4 / G1 / Drake Interplanetary</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">MSD-423 Missile Rack <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Arrester III Missile <span class="comp-count">x8</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Parapet</span><span class="meta">S3 / G1 / Industrial / Basilisk</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Eclipse <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">NightFall <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Huracan</span><span class="meta">S2 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Excelsior</span><span class="meta">S2 / G3 / Civilian / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Chernykh</span><span class="meta">S2 / G3 / Civilian / WillsOp</span></div></div><div class="comp-group"><div class="comp-cat">Life Support</div><div class="comp-row"><span class="cn">ComfortAir Plus</span><span class="meta">S2 / G3 / Civilian / Tyler Design &amp; Tech</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="cutlass black drake interplanetary military avalanche excelsior msd-423 missile rack arrester iii missile msd-442 missile rack tempest ii missile luxcore huracan chernykh fr-76 manned turret remote turret cf-337 panther repeater ndb-30 repeater grin_tractorbeam_s1">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">5%</span>
+                    <span class="ship-name">Cutlass Black
+                        <span class="ship-manu">Drake Interplanetary</span>
+                    </span>
+                    <span class="flav flav-military">Military</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">CF-337 Panther Repeater <span class="comp-count">x2</span></span><span class="meta">S3 / G1 / Klaus &amp; Werner</span></div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn bespoke">GRIN TractorBeam S1</span><span class="meta">G1</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Manned Turret</span><span class="meta">S5 / G1 / Drake Interplanetary</span></div><div class="comp-row"><span class="cn">Remote Turret</span><span class="meta">S4 / G1 / Drake Interplanetary</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">MSD-423 Missile Rack <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Arrester III Missile <span class="comp-count">x8</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">MSD-442 Missile Rack <span class="comp-count">x2</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Tempest II Missile <span class="comp-count">x8</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">FR-76</span><span class="meta">S2 / G1 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">LuxCore</span><span class="meta">S2 / G1 / Competition / ACOM</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Avalanche <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Huracan</span><span class="meta">S2 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Excelsior</span><span class="meta">S2 / G3 / Civilian / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Chernykh</span><span class="meta">S2 / G3 / Civilian / WillsOp</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="cutlass black drake interplanetary stealth nightfall excelsior msd-423 missile rack arrester iii missile msd-442 missile rack tempest ii missile eclipse odyssey chernykh umbra manned turret remote turret cf-337 panther repeater ndb-30 repeater grin_tractorbeam_s1">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">5%</span>
+                    <span class="ship-name">Cutlass Black
+                        <span class="ship-manu">Drake Interplanetary</span>
+                    </span>
+                    <span class="flav flav-stealth">Stealth</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">CF-337 Panther Repeater <span class="comp-count">x2</span></span><span class="meta">S3 / G1 / Klaus &amp; Werner</span></div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn bespoke">GRIN TractorBeam S1</span><span class="meta">G1</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Manned Turret</span><span class="meta">S5 / G1 / Drake Interplanetary</span></div><div class="comp-row"><span class="cn">Remote Turret</span><span class="meta">S4 / G1 / Drake Interplanetary</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">MSD-423 Missile Rack <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Arrester III Missile <span class="comp-count">x8</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">MSD-442 Missile Rack <span class="comp-count">x2</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Tempest II Missile <span class="comp-count">x8</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Umbra</span><span class="meta">S2 / G1 / Stealth / Ascension Astro</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Eclipse</span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">NightFall <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Odyssey</span><span class="meta">S2 / G3 / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Excelsior</span><span class="meta">S2 / G3 / Civilian / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Chernykh</span><span class="meta">S2 / G3 / Civilian / WillsOp</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="f7a hornet mk ii anvil aerospace military glacier explorer luxcore colossus fr-66 anvil hornet mk ii s3 nose turret c5-173f s5 hornet mk ii ball turret ndb-30 repeater revenant gatling">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">5%</span>
+                    <span class="ship-name">F7A Hornet Mk II
+                        <span class="ship-manu">Anvil Aerospace</span>
+                    </span>
+                    <span class="flav flav-military">Military</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">Revenant Gatling <span class="comp-count">x2</span></span><span class="meta">S4 / G1 / Apocalypse Arms</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Anvil Hornet Mk II S3 Nose Turret</span><span class="meta">S3 / G1 / Anvil Aerospace</span></div><div class="comp-row"><span class="cn">C5-173f S5 Hornet Mk II Ball Turret</span><span class="meta">S5 / G1 / Anvil Aerospace</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">FR-66 <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">LuxCore</span><span class="meta">S2 / G1 / Competition / ACOM</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Glacier <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Explorer</span><span class="meta">S1 / G1 / Civilian / Tarsus</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="f7a hornet mk ii anvil aerospace stealth snowblind explorer eclipse colossus mirage anvil hornet mk ii s3 nose turret c5-173f s5 hornet mk ii ball turret ndb-30 repeater revenant gatling">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">5%</span>
+                    <span class="ship-name">F7A Hornet Mk II
+                        <span class="ship-manu">Anvil Aerospace</span>
+                    </span>
+                    <span class="flav flav-stealth">Stealth</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">Revenant Gatling <span class="comp-count">x2</span></span><span class="meta">S4 / G1 / Apocalypse Arms</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Anvil Hornet Mk II S3 Nose Turret</span><span class="meta">S3 / G1 / Anvil Aerospace</span></div><div class="comp-row"><span class="cn">C5-173f S5 Hornet Mk II Ball Turret</span><span class="meta">S5 / G1 / Anvil Aerospace</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Mirage <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Ascension Astro</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Eclipse</span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">SnowBlind <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Explorer</span><span class="meta">S1 / G1 / Civilian / Tarsus</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="f8c lightning anvil aerospace military glacier explorer maelstrom colossus fr-76 anvil lightning f8c turret ndb-30 repeater ndb-28 repeater">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">5%</span>
+                    <span class="ship-name">F8C Lightning
+                        <span class="ship-manu">Anvil Aerospace</span>
+                    </span>
+                    <span class="flav flav-military">Military</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">NDB-28 Repeater <span class="comp-count">x4</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Anvil Lightning F8C Turret</span><span class="meta">S3 / G1 / Anvil Aerospace</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">FR-76 <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Maelstrom</span><span class="meta">S2 / G3 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Glacier <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Explorer</span><span class="meta">S1 / G1 / Civilian / Tarsus</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="f8c lightning anvil aerospace stealth snowblind explorer eclipse colossus umbra anvil lightning f8c turret ndb-30 repeater ndb-28 repeater">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">5%</span>
+                    <span class="ship-name">F8C Lightning
+                        <span class="ship-manu">Anvil Aerospace</span>
+                    </span>
+                    <span class="flav flav-stealth">Stealth</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">NDB-28 Repeater <span class="comp-count">x4</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Anvil Lightning F8C Turret</span><span class="meta">S3 / G1 / Anvil Aerospace</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Umbra <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Stealth / Ascension Astro</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Eclipse</span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">SnowBlind <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Explorer</span><span class="meta">S1 / G1 / Civilian / Tarsus</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="syulen gatac manufacture military glacier slipstream colossus fr-66 ndb-30 repeater">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">5%</span>
+                    <span class="ship-name">Syulen
+                        <span class="ship-manu">Gatac Manufacture</span>
+                    </span>
+                    <span class="flav flav-military">Military</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x3</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">FR-66 <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Slipstream</span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Glacier</span><span class="meta">S1 / G1 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div></div>
+            </div>
+            <div class="ship-card" data-search="syulen gatac manufacture stealth snowblind slipstream colossus mirage ndb-30 repeater cf-337 panther repeater">
+                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                    <span class="ship-chance">5%</span>
+                    <span class="ship-name">Syulen
+                        <span class="ship-manu">Gatac Manufacture</span>
+                    </span>
+                    <span class="flav flav-stealth">Stealth</span>
+                    <span class="ship-toggle">&#9660;</span>
+                </div>
+                <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x2</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">CF-337 Panther Repeater</span><span class="meta">S3 / G1 / Klaus &amp; Werner</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Mirage <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Ascension Astro</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Slipstream</span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">SnowBlind</span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div></div>
+            </div>
+        </div>
+
+        <div class="sec-head">Contested Zone Ship Parts &mdash; every component in the reward pool</div>
+        <div class="scroll-x">
+            <table class="idx-table" id="idx-table">
+                <thead><tr><th>Component</th><th>Category</th><th>On which reward ships</th></tr></thead>
+                <tbody>
+                    <tr data-search="4 slots mrai guardian mx ext weapon guardian mx (military)"><td>4 Slots MRAI Guardian MX Ext</td><td>Weapon</td><td class="idx-ships">Guardian MX (Military)</td></tr>
+<tr data-search="attrition-4 repeater weapon guardian mx (military)"><td>Attrition-4 Repeater</td><td>Weapon</td><td class="idx-ships">Guardian MX (Military)</td></tr>
+<tr data-search="cf-227 badger repeater weapon corsair (military), corsair (stealth / industrial)"><td>CF-227 Badger Repeater</td><td>Weapon</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial)</td></tr>
+<tr data-search="cf-337 panther repeater weapon cutlass black (military), cutlass black (stealth), scorpius (stealth), syulen (stealth)"><td>CF-337 Panther Repeater</td><td>Weapon</td><td class="idx-ships">Cutlass Black (Military), Cutlass Black (Stealth), Scorpius (Stealth), Syulen (Stealth)</td></tr>
+<tr data-search="drak corsair weapon corsair (military), corsair (stealth / industrial)"><td>DRAK Corsair</td><td>Weapon</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial)</td></tr>
+<tr data-search="drak corsair largeweapons weapon corsair (military), corsair (stealth / industrial)"><td>DRAK Corsair LargeWeapons</td><td>Weapon</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial)</td></tr>
+<tr data-search="grin tractorbeam s1 weapon cutlass black (military), cutlass black (stealth)"><td>GRIN TractorBeam S1</td><td>Weapon</td><td class="idx-ships">Cutlass Black (Military), Cutlass Black (Stealth)</td></tr>
+<tr data-search="leonids cannon weapon meteor (military)"><td>Leonids Cannon</td><td>Weapon</td><td class="idx-ships">Meteor (Military)</td></tr>
+<tr data-search="m5a cannon weapon meteor (military)"><td>M5A Cannon</td><td>Weapon</td><td class="idx-ships">Meteor (Military)</td></tr>
+<tr data-search="m6a cannon weapon corsair (military), corsair (stealth / industrial)"><td>M6A Cannon</td><td>Weapon</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial)</td></tr>
+<tr data-search="m7a cannon weapon corsair (military), corsair (stealth / industrial)"><td>M7A Cannon</td><td>Weapon</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial)</td></tr>
+<tr data-search="ndb-28 repeater weapon corsair (military), corsair (stealth / industrial), f8c lightning (military), f8c lightning (stealth)"><td>NDB-28 Repeater</td><td>Weapon</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial), F8C Lightning (Military), F8C Lightning (Stealth)</td></tr>
+<tr data-search="ndb-30 repeater weapon cutlass black (military), cutlass black (stealth), f7a hornet mk ii (military), f7a hornet mk ii (stealth), f8c lightning (military), f8c lightning (stealth), syulen (military), syulen (stealth)"><td>NDB-30 Repeater</td><td>Weapon</td><td class="idx-ships">Cutlass Black (Military), Cutlass Black (Stealth), F7A Hornet Mk II (Military), F7A Hornet Mk II (Stealth), F8C Lightning (Military), F8C Lightning (Stealth), Syulen (Military), Syulen (Stealth)</td></tr>
+<tr data-search="revenant gatling weapon f7a hornet mk ii (military), f7a hornet mk ii (stealth)"><td>Revenant Gatling</td><td>Weapon</td><td class="idx-ships">F7A Hornet Mk II (Military), F7A Hornet Mk II (Stealth)</td></tr>
+<tr data-search="anvil hornet mk ii s3 nose turret turret f7a hornet mk ii (military), f7a hornet mk ii (stealth)"><td>Anvil Hornet Mk II S3 Nose Turret</td><td>Turret</td><td class="idx-ships">F7A Hornet Mk II (Military), F7A Hornet Mk II (Stealth)</td></tr>
+<tr data-search="anvil lightning f8c turret turret f8c lightning (military), f8c lightning (stealth)"><td>Anvil Lightning F8C Turret</td><td>Turret</td><td class="idx-ships">F8C Lightning (Military), F8C Lightning (Stealth)</td></tr>
+<tr data-search="c5-173f s5 hornet mk ii ball turret turret f7a hornet mk ii (military), f7a hornet mk ii (stealth)"><td>C5-173f S5 Hornet Mk II Ball Turret</td><td>Turret</td><td class="idx-ships">F7A Hornet Mk II (Military), F7A Hornet Mk II (Stealth)</td></tr>
+<tr data-search="manned turret turret corsair (military), corsair (stealth / industrial), cutlass black (military), cutlass black (stealth)"><td>Manned Turret</td><td>Turret</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial), Cutlass Black (Military), Cutlass Black (Stealth)</td></tr>
+<tr data-search="remote turret turret corsair (military), corsair (stealth / industrial), cutlass black (military), cutlass black (stealth), scorpius (stealth)"><td>Remote Turret</td><td>Turret</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial), Cutlass Black (Military), Cutlass Black (Stealth), Scorpius (Stealth)</td></tr>
+<tr data-search="arrester iii missile missile corsair (military), corsair (stealth / industrial), cutlass black (military), cutlass black (stealth)"><td>Arrester III Missile</td><td>Missile</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial), Cutlass Black (Military), Cutlass Black (Stealth)</td></tr>
+<tr data-search="dominator ii missile missile meteor (military)"><td>Dominator II Missile</td><td>Missile</td><td class="idx-ships">Meteor (Military)</td></tr>
+<tr data-search="guardian mx missile rack  missile guardian mx (military)"><td>Guardian MX Missile Rack </td><td>Missile</td><td class="idx-ships">Guardian MX (Military)</td></tr>
+<tr data-search="ignite ii missile missile guardian mx (military)"><td>Ignite II Missile</td><td>Missile</td><td class="idx-ships">Guardian MX (Military)</td></tr>
+<tr data-search="msd-322 missile rack missile meteor (military)"><td>MSD-322 Missile Rack</td><td>Missile</td><td class="idx-ships">Meteor (Military)</td></tr>
+<tr data-search="msd-414 missile rack missile meteor (military)"><td>MSD-414 Missile Rack</td><td>Missile</td><td class="idx-ships">Meteor (Military)</td></tr>
+<tr data-search="msd-423 missile rack missile corsair (military), corsair (stealth / industrial), cutlass black (military), cutlass black (stealth)"><td>MSD-423 Missile Rack</td><td>Missile</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial), Cutlass Black (Military), Cutlass Black (Stealth)</td></tr>
+<tr data-search="msd-442 missile rack missile cutlass black (military), cutlass black (stealth)"><td>MSD-442 Missile Rack</td><td>Missile</td><td class="idx-ships">Cutlass Black (Military), Cutlass Black (Stealth)</td></tr>
+<tr data-search="raptor iv missile missile meteor (military)"><td>Raptor IV Missile</td><td>Missile</td><td class="idx-ships">Meteor (Military)</td></tr>
+<tr data-search="tempest ii missile missile cutlass black (military), cutlass black (stealth)"><td>Tempest II Missile</td><td>Missile</td><td class="idx-ships">Cutlass Black (Military), Cutlass Black (Stealth)</td></tr>
+<tr data-search="coverall shield generator guardian mx (military)"><td>CoverAll</td><td>Shield Generator</td><td class="idx-ships">Guardian MX (Military)</td></tr>
+<tr data-search="forcewall shield generator meteor (military)"><td>ForceWall</td><td>Shield Generator</td><td class="idx-ships">Meteor (Military)</td></tr>
+<tr data-search="fr-66 shield generator f7a hornet mk ii (military), syulen (military)"><td>FR-66</td><td>Shield Generator</td><td class="idx-ships">F7A Hornet Mk II (Military), Syulen (Military)</td></tr>
+<tr data-search="fr-76 shield generator cutlass black (military), f8c lightning (military)"><td>FR-76</td><td>Shield Generator</td><td class="idx-ships">Cutlass Black (Military), F8C Lightning (Military)</td></tr>
+<tr data-search="fr-86 shield generator corsair (military)"><td>FR-86</td><td>Shield Generator</td><td class="idx-ships">Corsair (Military)</td></tr>
+<tr data-search="mirage shield generator f7a hornet mk ii (stealth), syulen (stealth)"><td>Mirage</td><td>Shield Generator</td><td class="idx-ships">F7A Hornet Mk II (Stealth), Syulen (Stealth)</td></tr>
+<tr data-search="parapet shield generator corsair (stealth / industrial)"><td>Parapet</td><td>Shield Generator</td><td class="idx-ships">Corsair (Stealth / Industrial)</td></tr>
+<tr data-search="umbra shield generator cutlass black (stealth), f8c lightning (stealth), scorpius (stealth)"><td>Umbra</td><td>Shield Generator</td><td class="idx-ships">Cutlass Black (Stealth), F8C Lightning (Stealth), Scorpius (Stealth)</td></tr>
+<tr data-search="bolide power plant guardian mx (military)"><td>Bolide</td><td>Power Plant</td><td class="idx-ships">Guardian MX (Military)</td></tr>
+<tr data-search="charger power plant meteor (military)"><td>Charger</td><td>Power Plant</td><td class="idx-ships">Meteor (Military)</td></tr>
+<tr data-search="eclipse power plant corsair (stealth / industrial), cutlass black (stealth), f7a hornet mk ii (stealth), f8c lightning (stealth)"><td>Eclipse</td><td>Power Plant</td><td class="idx-ships">Corsair (Stealth / Industrial), Cutlass Black (Stealth), F7A Hornet Mk II (Stealth), F8C Lightning (Stealth)</td></tr>
+<tr data-search="luxcore power plant corsair (military), cutlass black (military), f7a hornet mk ii (military)"><td>LuxCore</td><td>Power Plant</td><td class="idx-ships">Corsair (Military), Cutlass Black (Military), F7A Hornet Mk II (Military)</td></tr>
+<tr data-search="maelstrom power plant f8c lightning (military)"><td>Maelstrom</td><td>Power Plant</td><td class="idx-ships">F8C Lightning (Military)</td></tr>
+<tr data-search="slipstream power plant scorpius (stealth), syulen (military), syulen (stealth)"><td>Slipstream</td><td>Power Plant</td><td class="idx-ships">Scorpius (Stealth), Syulen (Military), Syulen (Stealth)</td></tr>
+<tr data-search="avalanche cooler corsair (military), cutlass black (military)"><td>Avalanche</td><td>Cooler</td><td class="idx-ships">Corsair (Military), Cutlass Black (Military)</td></tr>
+<tr data-search="glacier cooler f7a hornet mk ii (military), f8c lightning (military), syulen (military)"><td>Glacier</td><td>Cooler</td><td class="idx-ships">F7A Hornet Mk II (Military), F8C Lightning (Military), Syulen (Military)</td></tr>
+<tr data-search="nightfall cooler corsair (stealth / industrial), cutlass black (stealth)"><td>NightFall</td><td>Cooler</td><td class="idx-ships">Corsair (Stealth / Industrial), Cutlass Black (Stealth)</td></tr>
+<tr data-search="permafrost cooler guardian mx (military)"><td>Permafrost</td><td>Cooler</td><td class="idx-ships">Guardian MX (Military)</td></tr>
+<tr data-search="polar cooler guardian mx (military), meteor (military)"><td>Polar</td><td>Cooler</td><td class="idx-ships">Guardian MX (Military), Meteor (Military)</td></tr>
+<tr data-search="snowblind cooler f7a hornet mk ii (stealth), f8c lightning (stealth), scorpius (stealth), syulen (stealth)"><td>SnowBlind</td><td>Cooler</td><td class="idx-ships">F7A Hornet Mk II (Stealth), F8C Lightning (Stealth), Scorpius (Stealth), Syulen (Stealth)</td></tr>
+<tr data-search="colossus quantum drive f7a hornet mk ii (military), f7a hornet mk ii (stealth), f8c lightning (military), f8c lightning (stealth), syulen (military), syulen (stealth)"><td>Colossus</td><td>Quantum Drive</td><td class="idx-ships">F7A Hornet Mk II (Military), F7A Hornet Mk II (Stealth), F8C Lightning (Military), F8C Lightning (Stealth), Syulen (Military), Syulen (Stealth)</td></tr>
+<tr data-search="huracan quantum drive corsair (military), corsair (stealth / industrial), cutlass black (military)"><td>Huracan</td><td>Quantum Drive</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial), Cutlass Black (Military)</td></tr>
+<tr data-search="odyssey quantum drive cutlass black (stealth)"><td>Odyssey</td><td>Quantum Drive</td><td class="idx-ships">Cutlass Black (Stealth)</td></tr>
+<tr data-search="siren quantum drive meteor (military)"><td>Siren</td><td>Quantum Drive</td><td class="idx-ships">Meteor (Military)</td></tr>
+<tr data-search="spectre quantum drive scorpius (stealth)"><td>Spectre</td><td>Quantum Drive</td><td class="idx-ships">Scorpius (Stealth)</td></tr>
+<tr data-search="xl-1 quantum drive guardian mx (military)"><td>XL-1</td><td>Quantum Drive</td><td class="idx-ships">Guardian MX (Military)</td></tr>
+<tr data-search="excelsior jump drive corsair (military), corsair (stealth / industrial), cutlass black (military), cutlass black (stealth)"><td>Excelsior</td><td>Jump Drive</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial), Cutlass Black (Military), Cutlass Black (Stealth)</td></tr>
+<tr data-search="explorer jump drive f7a hornet mk ii (military), f7a hornet mk ii (stealth), f8c lightning (military), f8c lightning (stealth), meteor (military)"><td>Explorer</td><td>Jump Drive</td><td class="idx-ships">F7A Hornet Mk II (Military), F7A Hornet Mk II (Stealth), F8C Lightning (Military), F8C Lightning (Stealth), Meteor (Military)</td></tr>
+<tr data-search="chernykh radar corsair (military), corsair (stealth / industrial), cutlass black (military), cutlass black (stealth)"><td>Chernykh</td><td>Radar</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial), Cutlass Black (Military), Cutlass Black (Stealth)</td></tr>
+<tr data-search="ecouter radar meteor (military)"><td>Ecouter</td><td>Radar</td><td class="idx-ships">Meteor (Military)</td></tr>
+<tr data-search="epier radar guardian mx (military)"><td>Epier</td><td>Radar</td><td class="idx-ships">Guardian MX (Military)</td></tr>
+<tr data-search="comfortair life support guardian mx (military), meteor (military)"><td>ComfortAir</td><td>Life Support</td><td class="idx-ships">Guardian MX (Military), Meteor (Military)</td></tr>
+<tr data-search="comfortair plus life support corsair (military), corsair (stealth / industrial)"><td>ComfortAir Plus</td><td>Life Support</td><td class="idx-ships">Corsair (Military), Corsair (Stealth / Industrial)</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="help-block">
+            Counts shown as <span class="comp-count">xN</span> are how many of that item the ship is fitted with.
+            Component specs read <code>S</code>ize / <code>G</code>rade / class / manufacturer where the archive states them.
+        </div>
+
+        <div class="sec-head">Contested Zone Ship Parts &mdash; reward room loot</div>
+        <div class="intel-note">
+            <b>Read this before using the percentages.</b> These 28 ship components spawn in the
+            <b>contested-zone reward room</b> (<code>rs_opendungeon_rund_002.socpak (Pyro contested-zone reward room)</code>) &mdash;
+            candidate hubs Checkmate Station or Gaslight. They do
+            <b>not</b> spawn in the Executive Hangar itself, which carries zero component loot: the hangar's
+            reward is the ship above.<br><br>
+            <b>The archive publishes no drop table for these.</b> They are fixed spawn points inside
+            <code>Lootable_Container_Small</code>, resolved at runtime. What is real and countable is how many
+            of the room's 92 component spawn points each item is
+            declared eligible for &mdash; that is the <b>share</b> column, and it totals exactly 100%.
+            Treat it as relative likelihood <i>between these components</i>, <b>not</b> as a per-container drop
+            rate: those same containers also roll weapons, armour, ammo and junk, so the absolute odds of any
+            one component are lower and are not derivable from local files.<br><br>
+            Every shield generator sits on 4 spawn points; every power plant and cooler on 3 &mdash; so shields
+            are modestly over-represented item-for-item.
+        </div>
+        <div class="scroll-x">
+            <table class="idx-table" id="loot-table">
+                <thead><tr><th>Component</th><th>Category</th><th>Spec</th><th>Share</th><th>Stats</th><th>Price</th></tr></thead>
+                <tbody>
+                    <tr data-search="coverall shield generator gorgon defender industries military s2 / g2">
+                        <td><b>CoverAll</b><span class="idx-ships"><br>Gorgon Defender Industries</span></td>
+                        <td>Shield Generator</td>
+                        <td>S2 / G2<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>4.35%</b><span class="idx-ships"><br>4 pts</span></td>
+                        <td class="statcell"><span class="sk">Shield HP</span> 10560 &middot; <span class="sk">Regen</span> 2112/s &middot; <span class="sk">Downed delay</span> 11.5s &middot; <span class="sk">Damaged delay</span> 5.75s &middot; <span class="sk">Power draw</span> 4 &middot; <span class="sk">EM sig</span> 1650 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="forcewall shield generator gorgon defender industries military s1 / g2">
+                        <td><b>ForceWall</b><span class="idx-ships"><br>Gorgon Defender Industries</span></td>
+                        <td>Shield Generator</td>
+                        <td>S1 / G2<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>4.35%</b><span class="idx-ships"><br>4 pts</span></td>
+                        <td class="statcell"><span class="sk">Shield HP</span> 3168 &middot; <span class="sk">Regen</span> 634/s &middot; <span class="sk">Downed delay</span> 10.5s &middot; <span class="sk">Damaged delay</span> 5.23s &middot; <span class="sk">Power draw</span> 3 &middot; <span class="sk">EM sig</span> 1240 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td>21,407 aUEC<span class="idx-ships"><br>Area18</span></td>
+                    </tr>
+<tr data-search="fr-66 shield generator gorgon defender industries military s1 / g1">
+                        <td><b>FR-66</b><span class="idx-ships"><br>Gorgon Defender Industries</span></td>
+                        <td>Shield Generator</td>
+                        <td>S1 / G1<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>4.35%</b><span class="idx-ships"><br>4 pts</span></td>
+                        <td class="statcell"><span class="sk">Shield HP</span> 3168 &middot; <span class="sk">Regen</span> 697/s &middot; <span class="sk">Downed delay</span> 9.58s &middot; <span class="sk">Damaged delay</span> 4.79s &middot; <span class="sk">Power draw</span> 3 &middot; <span class="sk">EM sig</span> 1240 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="fullblock shield generator gorgon defender industries military s3 / g2">
+                        <td><b>FullBlock</b><span class="idx-ships"><br>Gorgon Defender Industries</span></td>
+                        <td>Shield Generator</td>
+                        <td>S3 / G2<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>4.35%</b><span class="idx-ships"><br>4 pts</span></td>
+                        <td class="statcell"><span class="sk">Shield HP</span> 105600 &middot; <span class="sk">Regen</span> 21120/s &middot; <span class="sk">Downed delay</span> 12.7s &middot; <span class="sk">Damaged delay</span> 6.33s &middot; <span class="sk">Power draw</span> 5 &middot; <span class="sk">EM sig</span> 2060 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="mirage shield generator ascension astro stealth s1 / g1">
+                        <td><b>Mirage</b><span class="idx-ships"><br>Ascension Astro</span></td>
+                        <td>Shield Generator</td>
+                        <td>S1 / G1<br><span class="flav flav-stealth" style="display:inline-block;margin-top:3px">Stealth</span></td>
+                        <td class="share"><b>4.35%</b><span class="idx-ships"><br>4 pts</span></td>
+                        <td class="statcell"><span class="sk">Shield HP</span> 2244 &middot; <span class="sk">Regen</span> 494/s &middot; <span class="sk">Downed delay</span> 5.83s &middot; <span class="sk">Damaged delay</span> 2.92s &middot; <span class="sk">Power draw</span> 1 &middot; <span class="sk">EM sig</span> 250 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="sheut shield generator ascension astro stealth s2 / g2">
+                        <td><b>Sheut</b><span class="idx-ships"><br>Ascension Astro</span></td>
+                        <td>Shield Generator</td>
+                        <td>S2 / G2<br><span class="flav flav-stealth" style="display:inline-block;margin-top:3px">Stealth</span></td>
+                        <td class="share"><b>4.35%</b><span class="idx-ships"><br>4 pts</span></td>
+                        <td class="statcell"><span class="sk">Shield HP</span> 7480 &middot; <span class="sk">Regen</span> 1496/s &middot; <span class="sk">Downed delay</span> 7s &middot; <span class="sk">Damaged delay</span> 3.5s &middot; <span class="sk">Power draw</span> 2 &middot; <span class="sk">EM sig</span> 500 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="umbra shield generator ascension astro stealth s2 / g1">
+                        <td><b>Umbra</b><span class="idx-ships"><br>Ascension Astro</span></td>
+                        <td>Shield Generator</td>
+                        <td>S2 / G1<br><span class="flav flav-stealth" style="display:inline-block;margin-top:3px">Stealth</span></td>
+                        <td class="share"><b>4.35%</b><span class="idx-ships"><br>4 pts</span></td>
+                        <td class="statcell"><span class="sk">Shield HP</span> 7480 &middot; <span class="sk">Regen</span> 1646/s &middot; <span class="sk">Downed delay</span> 6.42s &middot; <span class="sk">Damaged delay</span> 3.21s &middot; <span class="sk">Power draw</span> 2 &middot; <span class="sk">EM sig</span> 500 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="veil shield generator ascension astro stealth s1 / g2">
+                        <td><b>Veil</b><span class="idx-ships"><br>Ascension Astro</span></td>
+                        <td>Shield Generator</td>
+                        <td>S1 / G2<br><span class="flav flav-stealth" style="display:inline-block;margin-top:3px">Stealth</span></td>
+                        <td class="share"><b>4.35%</b><span class="idx-ships"><br>4 pts</span></td>
+                        <td class="statcell"><span class="sk">Shield HP</span> 2244 &middot; <span class="sk">Regen</span> 449/s &middot; <span class="sk">Downed delay</span> 6.36s &middot; <span class="sk">Damaged delay</span> 3.18s &middot; <span class="sk">Power draw</span> 1 &middot; <span class="sk">EM sig</span> 250 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="bolide power plant aegis dynamics military s2 / g2">
+                        <td><b>Bolide</b><span class="idx-ships"><br>Aegis Dynamics</span></td>
+                        <td>Power Plant</td>
+                        <td>S2 / G2<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 20 &middot; <span class="sk">Health</span> 860 &middot; <span class="sk">EM sig</span> 9900 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="dynaflux power plant amon &amp; reese co. military s1 / g2">
+                        <td><b>DynaFlux</b><span class="idx-ships"><br>Amon &amp; Reese Co.</span></td>
+                        <td>Power Plant</td>
+                        <td>S1 / G2<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 16 &middot; <span class="sk">Health</span> 310 &middot; <span class="sk">EM sig</span> 7920 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="eclipse power plant tyler design &amp; tech stealth s2 / g1">
+                        <td><b>Eclipse</b><span class="idx-ships"><br>Tyler Design &amp; Tech</span></td>
+                        <td>Power Plant</td>
+                        <td>S2 / G1<br><span class="flav flav-stealth" style="display:inline-block;margin-top:3px">Stealth</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 18 &middot; <span class="sk">Health</span> 590 &middot; <span class="sk">EM sig</span> 4500 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="fierell cascade power plant aegis dynamics military s1 / g2">
+                        <td><b>Fierell Cascade</b><span class="idx-ships"><br>Aegis Dynamics</span></td>
+                        <td>Power Plant</td>
+                        <td>S1 / G2<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 16 &middot; <span class="sk">Health</span> 310 &middot; <span class="sk">EM sig</span> 7920 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td>14,065 aUEC<span class="idx-ships"><br>DumpersDepot PortOlisar (legacy station, no longer in the live game)</span></td>
+                    </tr>
+<tr data-search="fulgur power plant aegis dynamics military s3 / g2">
+                        <td><b>Fulgur</b><span class="idx-ships"><br>Aegis Dynamics</span></td>
+                        <td>Power Plant</td>
+                        <td>S3 / G2<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 24 &middot; <span class="sk">Health</span> 2400 &middot; <span class="sk">EM sig</span> 11900 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td>130,850 aUEC<span class="idx-ships"><br>Platinumbay Small</span></td>
+                    </tr>
+<tr data-search="gammamax power plant tyler design &amp; tech stealth s2 / g2">
+                        <td><b>GammaMax</b><span class="idx-ships"><br>Tyler Design &amp; Tech</span></td>
+                        <td>Power Plant</td>
+                        <td>S2 / G2<br><span class="flav flav-stealth" style="display:inline-block;margin-top:3px">Stealth</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 17 &middot; <span class="sk">Health</span> 520 &middot; <span class="sk">EM sig</span> 4250 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="js-400 power plant amon &amp; reese co. military s2 / g1">
+                        <td><b>JS-400</b><span class="idx-ships"><br>Amon &amp; Reese Co.</span></td>
+                        <td>Power Plant</td>
+                        <td>S2 / G1<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 21 &middot; <span class="sk">Health</span> 980 &middot; <span class="sk">EM sig</span> 10400 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="js-500 power plant amon &amp; reese co. military s3 / g1">
+                        <td><b>JS-500</b><span class="idx-ships"><br>Amon &amp; Reese Co.</span></td>
+                        <td>Power Plant</td>
+                        <td>S3 / G1<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 25 &middot; <span class="sk">Health</span> 2700 &middot; <span class="sk">EM sig</span> 12400 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="luxcore power plant acom competition s2 / g1">
+                        <td><b>LuxCore</b><span class="idx-ships"><br>ACOM</span></td>
+                        <td>Power Plant</td>
+                        <td>S2 / G1<br><span class="flav flav-both" style="display:inline-block;margin-top:3px">Competition</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 20 &middot; <span class="sk">Health</span> 380 &middot; <span class="sk">EM sig</span> 8180 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="megaflux power plant amon &amp; reese co. military s3 / g2">
+                        <td><b>MegaFlux</b><span class="idx-ships"><br>Amon &amp; Reese Co.</span></td>
+                        <td>Power Plant</td>
+                        <td>S3 / G2<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 24 &middot; <span class="sk">Health</span> 2400 &middot; <span class="sk">EM sig</span> 11900 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="radiance power plant sakura sun civilian s2 / g2">
+                        <td><b>Radiance</b><span class="idx-ships"><br>Sakura Sun</span></td>
+                        <td>Power Plant</td>
+                        <td>S2 / G2<br><span class="flav " style="display:inline-block;margin-top:3px">Civilian</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 18 &middot; <span class="sk">Health</span> 540 &middot; <span class="sk">EM sig</span> 7430 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="slipstream power plant tyler design &amp; tech stealth s1 / g1">
+                        <td><b>Slipstream</b><span class="idx-ships"><br>Tyler Design &amp; Tech</span></td>
+                        <td>Power Plant</td>
+                        <td>S1 / G1<br><span class="flav flav-stealth" style="display:inline-block;margin-top:3px">Stealth</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 14 &middot; <span class="sk">Health</span> 220 &middot; <span class="sk">EM sig</span> 3500 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="ultraflux power plant amon &amp; reese co. military s2 / g2">
+                        <td><b>UltraFlux</b><span class="idx-ships"><br>Amon &amp; Reese Co.</span></td>
+                        <td>Power Plant</td>
+                        <td>S2 / G2<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Power output</span> 20 &middot; <span class="sk">Health</span> 860 &middot; <span class="sk">EM sig</span> 9900 &middot; <span class="sk">IR sig</span> 0</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="absolutezero cooler acom competition s2 / g2">
+                        <td><b>AbsoluteZero</b><span class="idx-ships"><br>ACOM</span></td>
+                        <td>Cooler</td>
+                        <td>S2 / G2<br><span class="flav flav-both" style="display:inline-block;margin-top:3px">Competition</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Cooling rate</span> 46 &middot; <span class="sk">Power draw</span> 3 &middot; <span class="sk">Health</span> 210 &middot; <span class="sk">EM sig</span> 1230 &middot; <span class="sk">IR sig</span> 7850</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="avalanche cooler aegis dynamics military s2 / g1">
+                        <td><b>Avalanche</b><span class="idx-ships"><br>Aegis Dynamics</span></td>
+                        <td>Cooler</td>
+                        <td>S2 / G1<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Cooling rate</span> 50 &middot; <span class="sk">Power draw</span> 4 &middot; <span class="sk">Health</span> 640 &middot; <span class="sk">EM sig</span> 1980 &middot; <span class="sk">IR sig</span> 10300</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="blizzard cooler aegis dynamics military s3 / g1">
+                        <td><b>Blizzard</b><span class="idx-ships"><br>Aegis Dynamics</span></td>
+                        <td>Cooler</td>
+                        <td>S3 / G1<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Cooling rate</span> 60 &middot; <span class="sk">Power draw</span> 5 &middot; <span class="sk">Health</span> 1800 &middot; <span class="sk">EM sig</span> 2480 &middot; <span class="sk">IR sig</span> 12700</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="glacier cooler aegis dynamics military s1 / g1">
+                        <td><b>Glacier</b><span class="idx-ships"><br>Aegis Dynamics</span></td>
+                        <td>Cooler</td>
+                        <td>S1 / G1<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Cooling rate</span> 38 &middot; <span class="sk">Power draw</span> 3 &middot; <span class="sk">Health</span> 230 &middot; <span class="sk">EM sig</span> 1490 &middot; <span class="sk">IR sig</span> 7920</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="nightfall cooler tyler design &amp; tech stealth s2 / g1">
+                        <td><b>NightFall</b><span class="idx-ships"><br>Tyler Design &amp; Tech</span></td>
+                        <td>Cooler</td>
+                        <td>S2 / G1<br><span class="flav flav-stealth" style="display:inline-block;margin-top:3px">Stealth</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Cooling rate</span> 34 &middot; <span class="sk">Power draw</span> 2 &middot; <span class="sk">Health</span> 390 &middot; <span class="sk">EM sig</span> 500 &middot; <span class="sk">IR sig</span> 3670</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="polar cooler aegis dynamics military s1 / g2">
+                        <td><b>Polar</b><span class="idx-ships"><br>Aegis Dynamics</span></td>
+                        <td>Cooler</td>
+                        <td>S1 / G2<br><span class="flav flav-military" style="display:inline-block;margin-top:3px">Military</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Cooling rate</span> 34 &middot; <span class="sk">Power draw</span> 3 &middot; <span class="sk">Health</span> 210 &middot; <span class="sk">EM sig</span> 1490 &middot; <span class="sk">IR sig</span> 7260</td>
+                        <td><span class="idx-ships">loot only &mdash; no shop price on record</span></td>
+                    </tr>
+<tr data-search="snowblind cooler tyler design &amp; tech stealth s1 / g1">
+                        <td><b>SnowBlind</b><span class="idx-ships"><br>Tyler Design &amp; Tech</span></td>
+                        <td>Cooler</td>
+                        <td>S1 / G1<br><span class="flav flav-stealth" style="display:inline-block;margin-top:3px">Stealth</span></td>
+                        <td class="share"><b>3.26%</b><span class="idx-ships"><br>3 pts</span></td>
+                        <td class="statcell"><span class="sk">Cooling rate</span> 24 &middot; <span class="sk">Power draw</span> 1 &middot; <span class="sk">Health</span> 140 &middot; <span class="sk">EM sig</span> 250 &middot; <span class="sk">IR sig</span> 2570</td>
+                        <td>12,850 aUEC<span class="idx-ships"><br>Platinumbay Small</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
     </div>
 </div>
 
@@ -356,6 +961,29 @@
         });
     }
 
+    // --- TABS + INTEL ---
+    function showTab(id) {
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === id));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+        // Without this you keep the old panel's scroll offset and land in the
+        // middle of the new one, which reads as "the button did nothing".
+        window.scrollTo(0, 0);
+    }
+    function toggleAll(open) {
+        document.querySelectorAll('#ship-list .ship-card').forEach(c => c.classList.toggle('open', open));
+    }
+    function filterIntel(q) {
+        const t = q.trim().toLowerCase();
+        document.querySelectorAll('#ship-list .ship-card').forEach(c => {
+            const hit = !t || c.dataset.search.includes(t);
+            c.style.display = hit ? '' : 'none';
+            if (t && hit) c.classList.add('open');
+        });
+        document.querySelectorAll('#idx-table tbody tr, #loot-table tbody tr').forEach(r => {
+            r.style.display = (!t || r.dataset.search.includes(t)) ? '' : 'none';
+        });
+    }
+
     // --- EXECUTION START ---
     renderInventory();
     updateTimers(); // Run once immediately
@@ -367,5 +995,115 @@
         syncWithCloud();
     }
 </script>
+
+<section class="seo-band seo-foot">
+
+    <h2>How to use this contested zone tool</h2>
+    <ol>
+        <li><strong>Agree a squad code.</strong> Any word your group shares. Everyone types the same one into
+            SQUAD_CODE and the board syncs between you automatically.</li>
+        <li><strong>Put your name in USER_NAME.</strong> Anything you pick up is tagged with it, so the group
+            can see who is holding which comp board.</li>
+        <li><strong>Hit COLLECT when you grab something.</strong> That starts the respawn timer for that spot
+            and adds the item to your operator inventory. Use ADJ if you need to correct a timer by hand.</li>
+        <li><strong>Use MOVE when you hand something off</strong> or stash it, so the board shows where the
+            item actually is: Checkmate, Orbituary, Ruin Station, or on you.</li>
+        <li><strong>Watch for the ready banner.</strong> Once the squad is holding all seven comp boards
+            between you, the board tells you that you are ready to open the hangar.</li>
+    </ol>
+
+    <h2>What each tab does</h2>
+
+    <h3>Ops Dashboard</h3>
+    <p>
+        The live half. A large countdown shows whether the Executive Hangar is currently open or sealed and
+        how long until that flips, running on the hangar's fixed 185 minute cycle with a 65 minute entry
+        window. Below it sit individual timers for the two supervisor keycards and all seven comp boards
+        across Checkmate Station, Orbituary and Ruin Station, plus a separate short-cycle timer for the Ruin
+        Station vault door that you sync the moment you see it open. The squad storage panel on the right
+        tracks every collected item and who has it.
+    </p>
+
+    <h3>Executive Hangar Intel</h3>
+    <p>
+        The reference half, and it needs no connection. It holds the full contested zone ship list and the
+        matching ship parts breakdown, described below.
+    </p>
+
+    <h2>Star Citizen contested zone ship list</h2>
+    <p>
+        The Intel tab carries the complete Star Citizen contested zone ship list: all 13 entries in
+        the Executive Hangar reward pool, covering 8 different hulls,
+        each with the real weighted drop chance the reward terminal actually uses. Most hulls appear twice,
+        once as a Military build and once as a Stealth build, which are the same airframe carrying different
+        parts. Open any entry in that ship list to see exactly what it is fitted with.
+    </p>
+
+    <h2>Star Citizen contested zone ship parts</h2>
+    <p>
+        Two separate views cover Star Citizen contested zone ship parts. The component index lists all 62
+        distinct ship parts found across the reward pool, and is searchable in reverse: pick a part and see
+        which reward ships carry it. Underneath, a full table covers the 28 ship parts
+        that spawn as loot in the contested zone reward room itself, with complete stats for every one, split
+        across 13 power plants, 8 shield generators and 7 coolers. Most are Military or Stealth grade parts that are not sold in shops, and
+        each row shows how common it is relative to the rest.
+    </p>
+
+    <h2>About the data</h2>
+    <p>
+        Everything on the Intel tab is read directly from the game's own record files for build
+        4.9.188.23497 sc-alpha-4.9.0 rather than collected from player reports, and is regenerated each patch.
+        Where the game does not publish a figure, the tool says so instead of estimating one. Drop chances for
+        the reward ships are the actual weights the reward terminal uses. The loot shares are spawn point
+        eligibility, which is relative likelihood between those components rather than a per container drop
+        rate, and the page states that distinction where the numbers appear.
+    </p>
+
+    <p style="color:#666;font-size:11px;margin-top:20px">
+        Unofficial fan tool. Not affiliated with Cloud Imperium Games or Roberts Space Industries.
+        Star Citizen is a registered trademark of Cloud Imperium Rights LLC.
+    </p>
+
+</section>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Star Citizen Contested Zone Squad Timer and Executive Hangar Intel",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any modern web browser",
+  "url": "https://quattrobaje3na-png.github.io/SC-Contested-Zone-Cloud-Sync-Real-Time-Squad-Timer-Inventory-Dashboard/",
+  "description": "Star Citizen contested zone ship list and ship parts from the Executive Hangar reward pool, with real drop chances, plus a live squad timer for Pyro.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "featureList": [
+    "Real-time shared squad board across multiple players",
+    "Executive Hangar open and closed countdown",
+    "Respawn timers for seven comp boards and two supervisor keycards",
+    "Shared inventory showing who is carrying each item",
+    "Ruin Station vault door cycle timer",
+    "Full Executive Hangar reward ship pool with drop chances",
+    "Fitted loadout for every reward ship",
+    "Contested zone component loot list with stats"
+  ]
+}
+</script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "How to run a Star Citizen contested zone with a squad",
+  "description": "Coordinate comp board collection and Executive Hangar timing across a group using a shared live board.",
+  "step": [
+    { "@type": "HowToStep", "name": "Agree a squad code", "text": "Everyone in the group types the same squad code so the board syncs between all of you." },
+    { "@type": "HowToStep", "name": "Set your name", "text": "Enter a user name so every item you collect is tagged with who is carrying it." },
+    { "@type": "HowToStep", "name": "Log collections", "text": "Press COLLECT when you pick up a comp board or supervisor key to start that spot's respawn timer." },
+    { "@type": "HowToStep", "name": "Track handoffs", "text": "Use MOVE when you pass an item to someone else or stash it, so the board shows where it really is." },
+    { "@type": "HowToStep", "name": "Open the hangar", "text": "When the squad holds all seven comp boards, the ready banner fires and you can open the Executive Hangar during its 65 minute window." }
+  ]
+}
+</script>
+
 </body>
 </html>
