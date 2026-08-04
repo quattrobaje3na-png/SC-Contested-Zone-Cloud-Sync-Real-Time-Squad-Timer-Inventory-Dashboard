@@ -263,19 +263,19 @@
     <div class="sticky-top">
     <div class="sync-header">
         <div id="indicator" class="conn-lamp"></div>
-        <input type="text" id="squad-code" class="header-input" placeholder="SQUAD_CODE">
-        <input type="text" id="username" class="header-input" placeholder="USER_NAME">
+        <input type="text" id="squad-code" class="header-input" placeholder="SQUAD_CODE" aria-label="Squad Code">
+        <input type="text" id="username" class="header-input" placeholder="USER_NAME" aria-label="User Name">
         <button class="btn-terminal" style="width:auto; padding: 0 15px;" onclick="syncWithCloud()">[ SYNC ]</button>
     </div>
 
 
-        <div class="tab-bar">
-            <button class="tab-btn active" data-tab="tab-ops" onclick="showTab('tab-ops')">[ OPS_DASHBOARD ]</button>
-            <button class="tab-btn" data-tab="tab-intel" onclick="showTab('tab-intel')">[ EXEC_HANGAR_INTEL ]</button>
+        <div class="tab-bar" role="tablist" aria-label="Tool sections">
+            <button class="tab-btn active" id="tabbtn-ops" data-tab="tab-ops" role="tab" aria-selected="true" aria-controls="tab-ops" onclick="showTab('tab-ops')">[ OPS_DASHBOARD ]</button>
+            <button class="tab-btn" id="tabbtn-intel" data-tab="tab-intel" role="tab" aria-selected="false" aria-controls="tab-intel" onclick="showTab('tab-intel')">[ EXEC_HANGAR_INTEL ]</button>
         </div>
     </div>
 
-    <div id="tab-ops" class="tab-panel active">
+    <div id="tab-ops" class="tab-panel active" role="tabpanel" aria-labelledby="tabbtn-ops">
     <div id="mission-banner">[ MISSION_READY: FULL SET DETECTED ]</div>
 
     <div class="main-grid">
@@ -360,14 +360,14 @@
 
     <div class="db-config-block">
         <div style="display:flex; gap:10px; align-items:center;">
-            <input type="text" id="custom-url" class="header-input" style="flex:2" placeholder="PRIVATE_GOOGLE_SCRIPT_URL">
+            <input type="text" id="custom-url" class="header-input" style="flex:2" placeholder="PRIVATE_GOOGLE_SCRIPT_URL" aria-label="Custom Database URL">
             <button class="btn-terminal" style="width:auto; padding: 0 15px; border-color:#555; color:#888;" onclick="saveCustomDB()">[ OVERRIDE_DATABASE ]</button>
             <button class="btn-terminal" style="width:auto; padding: 0 15px; border-color:#555; color:#888;" onclick="resetDB()">[ RESTORE_DEFAULT ]</button>
         </div>
     </div>
     </div>
 
-    <div id="tab-intel" class="tab-panel">
+    <div id="tab-intel" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-intel">
         <div class="intel-note">
             <b>EXECUTIVE HANGAR REWARD POOL</b><br>
             Every ship the Executive Hangar can hand out, with its drop chance and the parts it arrives
@@ -384,15 +384,17 @@
         </div>
 
         <div class="intel-toolbar">
-            <input type="text" id="intel-search" class="intel-search" placeholder="FILTER_BY_SHIP_OR_COMPONENT" oninput="filterIntel(this.value)">
+            <input type="text" id="intel-search" class="intel-search" placeholder="FILTER_BY_SHIP_OR_COMPONENT" aria-label="Filter Ships or Components" oninput="filterIntel(this.value)">
             <button class="btn-terminal" style="width:auto; padding:0 15px;" onclick="toggleAll(true)">[ EXPAND_ALL ]</button>
             <button class="btn-terminal" style="width:auto; padding:0 15px;" onclick="toggleAll(false)">[ COLLAPSE_ALL ]</button>
         </div>
 
-        <div class="sec-head">Contested Zone Ship List: Executive Hangar Rewards by Drop Chance</div>
+        <h2 class="sec-head">Contested Zone Ship List: Executive Hangar Rewards by Drop Chance</h2>
         <div id="ship-list">
             <div class="ship-card" data-search="guardian mx mirai military polar permafrost comfortair guardian mx missile rack  ignite ii missile bolide xl-1 epier coverall attrition-4 repeater">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">20%</span>
                     <span class="ship-name">Guardian MX
                         <span class="ship-manu">Mirai</span>
@@ -403,7 +405,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">Attrition-4 Repeater <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Hurston Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">Guardian MX Missile Rack  <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Tumbril Land Systems</span></div><div class="comp-row"><span class="cn">Ignite II Missile <span class="comp-count">x24</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">CoverAll <span class="comp-count">x2</span></span><span class="meta">S2 / G2 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Bolide</span><span class="meta">S2 / G2 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Polar</span><span class="meta">S1 / G2 / Military / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">Permafrost</span><span class="meta">S2 / G2 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">XL-1</span><span class="meta">S2 / G1 / Wei-Tek</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Epier</span><span class="meta">S2 / G3 / Military / GNP</span></div></div><div class="comp-group"><div class="comp-cat">Life Support</div><div class="comp-row"><span class="cn">ComfortAir</span><span class="meta">S1 / G3 / Civilian / Tyler Design &amp; Tech</span></div></div></div>
             </div>
             <div class="ship-card" data-search="meteor roberts space industries military polar explorer comfortair msd-322 missile rack dominator ii missile msd-414 missile rack raptor iv missile charger siren ecouter forcewall m5a cannon leonids cannon">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">20%</span>
                     <span class="ship-name">Meteor
                         <span class="ship-manu">Roberts Space Industries</span>
@@ -414,7 +418,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">M5A Cannon <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Leonids Cannon <span class="comp-count">x2</span></span><span class="meta">S5 / G1 / Roberts Space Industries</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">MSD-322 Missile Rack <span class="comp-count">x2</span></span><span class="meta">S3 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Dominator II Missile <span class="comp-count">x4</span></span><span class="meta">S2 / G1 / Talon</span></div><div class="comp-row"><span class="cn">MSD-414 Missile Rack <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Raptor IV Missile <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Talon</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">ForceWall <span class="comp-count">x2</span></span><span class="meta">S1 / G2 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Charger</span><span class="meta">S1 / G4 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Polar <span class="comp-count">x2</span></span><span class="meta">S1 / G2 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Siren</span><span class="meta">S1 / G2 / Wei-Tek</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Explorer</span><span class="meta">S1 / G1 / Civilian / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Ecouter</span><span class="meta">S1 / G3 / Military / GNP</span></div></div><div class="comp-group"><div class="comp-cat">Life Support</div><div class="comp-row"><span class="cn">ComfortAir</span><span class="meta">S1 / G3 / Civilian / Tyler Design &amp; Tech</span></div></div></div>
             </div>
             <div class="ship-card" data-search="scorpius roberts space industries stealth snowblind slipstream spectre umbra cf-337 panther repeater">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">10%</span>
                     <span class="ship-name">Scorpius
                         <span class="ship-manu">Roberts Space Industries</span>
@@ -425,7 +431,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">CF-337 Panther Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Klaus &amp; Werner</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Umbra</span><span class="meta">S2 / G1 / Stealth / Ascension Astro</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Slipstream <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">SnowBlind <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Spectre</span><span class="meta">S1 / G1 / RAMP Corporation</span></div></div></div>
             </div>
             <div class="ship-card" data-search="corsair drake interplanetary military avalanche excelsior comfortair plus msd-423 missile rack arrester iii missile luxcore huracan chernykh fr-86 cf-227 badger repeater m6a cannon m7a cannon ndb-28 repeater">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">5%</span>
                     <span class="ship-name">Corsair
                         <span class="ship-manu">Drake Interplanetary</span>
@@ -436,7 +444,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">CF-227 Badger Repeater <span class="comp-count">x4</span></span><span class="meta">S2 / G1 / Klaus &amp; Werner</span></div><div class="comp-row"><span class="cn">M6A Cannon <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">M7A Cannon <span class="comp-count">x2</span></span><span class="meta">S5 / G1 / Behring</span></div><div class="comp-row"><span class="cn">NDB-28 Repeater <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">MSD-423 Missile Rack <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Arrester III Missile <span class="comp-count">x8</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">FR-86</span><span class="meta">S3 / G1 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">LuxCore <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Competition / ACOM</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Avalanche <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Huracan</span><span class="meta">S2 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Excelsior</span><span class="meta">S2 / G3 / Civilian / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Chernykh</span><span class="meta">S2 / G3 / Civilian / WillsOp</span></div></div><div class="comp-group"><div class="comp-cat">Life Support</div><div class="comp-row"><span class="cn">ComfortAir Plus</span><span class="meta">S2 / G3 / Civilian / Tyler Design &amp; Tech</span></div></div></div>
             </div>
             <div class="ship-card" data-search="corsair drake interplanetary stealth / industrial nightfall excelsior comfortair plus msd-423 missile rack arrester iii missile eclipse huracan chernykh parapet cf-227 badger repeater m6a cannon m7a cannon ndb-28 repeater">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">5%</span>
                     <span class="ship-name">Corsair
                         <span class="ship-manu">Drake Interplanetary</span>
@@ -447,7 +457,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">CF-227 Badger Repeater <span class="comp-count">x5</span></span><span class="meta">S2 / G1 / Klaus &amp; Werner</span></div><div class="comp-row"><span class="cn">M6A Cannon <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">M7A Cannon <span class="comp-count">x2</span></span><span class="meta">S5 / G1 / Behring</span></div><div class="comp-row"><span class="cn">NDB-28 Repeater</span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">MSD-423 Missile Rack <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Arrester III Missile <span class="comp-count">x8</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Parapet</span><span class="meta">S3 / G1 / Industrial / Basilisk</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Eclipse <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">NightFall <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Huracan</span><span class="meta">S2 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Excelsior</span><span class="meta">S2 / G3 / Civilian / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Chernykh</span><span class="meta">S2 / G3 / Civilian / WillsOp</span></div></div><div class="comp-group"><div class="comp-cat">Life Support</div><div class="comp-row"><span class="cn">ComfortAir Plus</span><span class="meta">S2 / G3 / Civilian / Tyler Design &amp; Tech</span></div></div></div>
             </div>
             <div class="ship-card" data-search="cutlass black drake interplanetary military avalanche excelsior msd-423 missile rack arrester iii missile msd-442 missile rack tempest ii missile luxcore huracan chernykh fr-76 cf-337 panther repeater ndb-30 repeater grin_tractorbeam_s1">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">5%</span>
                     <span class="ship-name">Cutlass Black
                         <span class="ship-manu">Drake Interplanetary</span>
@@ -458,7 +470,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">CF-337 Panther Repeater <span class="comp-count">x2</span></span><span class="meta">S3 / G1 / Klaus &amp; Werner</span></div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn bespoke">GRIN TractorBeam S1</span><span class="meta">G1</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">MSD-423 Missile Rack <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Arrester III Missile <span class="comp-count">x8</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">MSD-442 Missile Rack <span class="comp-count">x2</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Tempest II Missile <span class="comp-count">x8</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">FR-76</span><span class="meta">S2 / G1 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">LuxCore</span><span class="meta">S2 / G1 / Competition / ACOM</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Avalanche <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Huracan</span><span class="meta">S2 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Excelsior</span><span class="meta">S2 / G3 / Civilian / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Chernykh</span><span class="meta">S2 / G3 / Civilian / WillsOp</span></div></div></div>
             </div>
             <div class="ship-card" data-search="cutlass black drake interplanetary stealth nightfall excelsior msd-423 missile rack arrester iii missile msd-442 missile rack tempest ii missile eclipse odyssey chernykh umbra cf-337 panther repeater ndb-30 repeater grin_tractorbeam_s1">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">5%</span>
                     <span class="ship-name">Cutlass Black
                         <span class="ship-manu">Drake Interplanetary</span>
@@ -469,7 +483,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">CF-337 Panther Repeater <span class="comp-count">x2</span></span><span class="meta">S3 / G1 / Klaus &amp; Werner</span></div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn bespoke">GRIN TractorBeam S1</span><span class="meta">G1</span></div></div><div class="comp-group"><div class="comp-cat">Missile</div><div class="comp-row"><span class="cn">MSD-423 Missile Rack <span class="comp-count">x4</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Arrester III Missile <span class="comp-count">x8</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">MSD-442 Missile Rack <span class="comp-count">x2</span></span><span class="meta">S4 / G1 / Behring</span></div><div class="comp-row"><span class="cn">Tempest II Missile <span class="comp-count">x8</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Umbra</span><span class="meta">S2 / G1 / Stealth / Ascension Astro</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Eclipse</span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">NightFall <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Odyssey</span><span class="meta">S2 / G3 / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Excelsior</span><span class="meta">S2 / G3 / Civilian / Tarsus</span></div></div><div class="comp-group"><div class="comp-cat">Radar</div><div class="comp-row"><span class="cn">Chernykh</span><span class="meta">S2 / G3 / Civilian / WillsOp</span></div></div></div>
             </div>
             <div class="ship-card" data-search="f7a hornet mk ii anvil aerospace military glacier explorer luxcore colossus fr-66 anvil hornet mk ii s3 nose turret c5-173f s5 hornet mk ii ball turret ndb-30 repeater revenant gatling">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">5%</span>
                     <span class="ship-name">F7A Hornet Mk II
                         <span class="ship-manu">Anvil Aerospace</span>
@@ -480,7 +496,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">Revenant Gatling <span class="comp-count">x2</span></span><span class="meta">S4 / G1 / Apocalypse Arms</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Anvil Hornet Mk II S3 Nose Turret</span><span class="meta">S3 / G1 / Anvil Aerospace</span></div><div class="comp-row"><span class="cn">C5-173f S5 Hornet Mk II Ball Turret</span><span class="meta">S5 / G1 / Anvil Aerospace</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">FR-66 <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">LuxCore</span><span class="meta">S2 / G1 / Competition / ACOM</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Glacier <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Explorer</span><span class="meta">S1 / G1 / Civilian / Tarsus</span></div></div></div>
             </div>
             <div class="ship-card" data-search="f7a hornet mk ii anvil aerospace stealth snowblind explorer eclipse colossus mirage anvil hornet mk ii s3 nose turret c5-173f s5 hornet mk ii ball turret ndb-30 repeater revenant gatling">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">5%</span>
                     <span class="ship-name">F7A Hornet Mk II
                         <span class="ship-manu">Anvil Aerospace</span>
@@ -491,7 +509,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">Revenant Gatling <span class="comp-count">x2</span></span><span class="meta">S4 / G1 / Apocalypse Arms</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Anvil Hornet Mk II S3 Nose Turret</span><span class="meta">S3 / G1 / Anvil Aerospace</span></div><div class="comp-row"><span class="cn">C5-173f S5 Hornet Mk II Ball Turret</span><span class="meta">S5 / G1 / Anvil Aerospace</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Mirage <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Ascension Astro</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Eclipse</span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">SnowBlind <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Explorer</span><span class="meta">S1 / G1 / Civilian / Tarsus</span></div></div></div>
             </div>
             <div class="ship-card" data-search="f8c lightning anvil aerospace military glacier explorer maelstrom colossus fr-76 anvil lightning f8c turret ndb-30 repeater ndb-28 repeater">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">5%</span>
                     <span class="ship-name">F8C Lightning
                         <span class="ship-manu">Anvil Aerospace</span>
@@ -502,7 +522,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">NDB-28 Repeater <span class="comp-count">x4</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Anvil Lightning F8C Turret</span><span class="meta">S3 / G1 / Anvil Aerospace</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">FR-76 <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Maelstrom</span><span class="meta">S2 / G3 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Glacier <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Explorer</span><span class="meta">S1 / G1 / Civilian / Tarsus</span></div></div></div>
             </div>
             <div class="ship-card" data-search="f8c lightning anvil aerospace stealth snowblind explorer eclipse colossus umbra anvil lightning f8c turret ndb-30 repeater ndb-28 repeater">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">5%</span>
                     <span class="ship-name">F8C Lightning
                         <span class="ship-manu">Anvil Aerospace</span>
@@ -513,7 +535,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x4</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div><div class="comp-row"><span class="cn">NDB-28 Repeater <span class="comp-count">x4</span></span><span class="meta">S2 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Turret</div><div class="comp-row"><span class="cn">Anvil Lightning F8C Turret</span><span class="meta">S3 / G1 / Anvil Aerospace</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">Umbra <span class="comp-count">x2</span></span><span class="meta">S2 / G1 / Stealth / Ascension Astro</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Eclipse</span><span class="meta">S2 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">SnowBlind <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div><div class="comp-group"><div class="comp-cat">Jump Drive</div><div class="comp-row"><span class="cn">Explorer</span><span class="meta">S1 / G1 / Civilian / Tarsus</span></div></div></div>
             </div>
             <div class="ship-card" data-search="syulen gatac manufacture military glacier slipstream colossus fr-66 ndb-30 repeater">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">5%</span>
                     <span class="ship-name">Syulen
                         <span class="ship-manu">Gatac Manufacture</span>
@@ -524,7 +548,9 @@
                 <div class="ship-body"><div class="comp-group"><div class="comp-cat">Weapon</div><div class="comp-row"><span class="cn">NDB-30 Repeater <span class="comp-count">x3</span></span><span class="meta">S3 / G1 / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Shield Generator</div><div class="comp-row"><span class="cn">FR-66 <span class="comp-count">x2</span></span><span class="meta">S1 / G1 / Military / Gorgon Defender Industries</span></div></div><div class="comp-group"><div class="comp-cat">Power Plant</div><div class="comp-row"><span class="cn">Slipstream</span><span class="meta">S1 / G1 / Stealth / Tyler Design &amp; Tech</span></div></div><div class="comp-group"><div class="comp-cat">Cooler</div><div class="comp-row"><span class="cn">Glacier</span><span class="meta">S1 / G1 / Military / Aegis Dynamics</span></div></div><div class="comp-group"><div class="comp-cat">Quantum Drive</div><div class="comp-row"><span class="cn">Colossus</span><span class="meta">S1 / G2 / Juno Starwerk</span></div></div></div>
             </div>
             <div class="ship-card" data-search="syulen gatac manufacture stealth snowblind slipstream colossus mirage ndb-30 repeater cf-337 panther repeater">
-                <div class="ship-head" onclick="this.parentNode.classList.toggle('open')">
+                <div class="ship-head" role="button" tabindex="0" aria-expanded="false"
+                     onclick="toggleShip(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleShip(this);}">
                     <span class="ship-chance">5%</span>
                     <span class="ship-name">Syulen
                         <span class="ship-manu">Gatac Manufacture</span>
@@ -536,7 +562,7 @@
             </div>
         </div>
 
-        <div class="sec-head">Contested Zone Ship Parts: Every Component in the Reward Pool</div>
+        <h2 class="sec-head">Contested Zone Ship Parts: Every Component in the Reward Pool</h2>
         <div class="scroll-x">
             <table class="idx-table" id="idx-table">
                 <thead><tr><th>Component</th><th>Category</th><th>On which reward ships</th></tr></thead>
@@ -601,12 +627,8 @@
                 </tbody>
             </table>
         </div>
-        <div class="help-block">
-            A count like <span class="comp-count">xN</span> means the ship carries that many of the item.
-            Specs read as size, grade, class and manufacturer wherever the game files state them.
-        </div>
 
-        <div class="sec-head">Contested Zone Ship Parts: Reward Room Loot</div>
+        <h2 class="sec-head">Contested Zone Ship Parts: Reward Room Loot</h2>
         <div class="intel-note">
             <b>Worth reading before you trust the percentages.</b><br>
             These 28 ship parts spawn in the contested zone reward room, so look for
@@ -1060,22 +1082,43 @@
     }
 
     // --- TABS + INTEL ---
+    // Toggling a ship card. Kept as a named function rather than an inline
+    // classList.toggle so aria-expanded can be kept in step with the visual
+    // state -- a role="button" that never updates aria-expanded tells a
+    // screen reader the card is permanently collapsed.
+    function toggleShip(head) {
+        const open = head.parentNode.classList.toggle('open');
+        head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
     function showTab(id) {
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === id));
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+        document.querySelectorAll('.tab-btn').forEach(b => {
+            const on = b.dataset.tab === id;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
         // Without this you keep the old panel's scroll offset and land in the
         // middle of the new one, which reads as "the button did nothing".
         window.scrollTo(0, 0);
     }
+    // Anything that opens or closes a card has to move aria-expanded with it,
+    // otherwise EXPAND_ALL and the search filter silently desync the state
+    // a screen reader is reading.
+    function setCardOpen(card, open) {
+        card.classList.toggle('open', open);
+        const head = card.querySelector('.ship-head');
+        if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
     function toggleAll(open) {
-        document.querySelectorAll('#ship-list .ship-card').forEach(c => c.classList.toggle('open', open));
+        document.querySelectorAll('#ship-list .ship-card').forEach(c => setCardOpen(c, open));
     }
     function filterIntel(q) {
         const t = q.trim().toLowerCase();
         document.querySelectorAll('#ship-list .ship-card').forEach(c => {
             const hit = !t || c.dataset.search.includes(t);
             c.style.display = hit ? '' : 'none';
-            if (t && hit) c.classList.add('open');
+            if (t && hit) setCardOpen(c, true);
         });
         document.querySelectorAll('#idx-table tbody tr, #loot-table tbody tr').forEach(r => {
             r.style.display = (!t || r.dataset.search.includes(t)) ? '' : 'none';
