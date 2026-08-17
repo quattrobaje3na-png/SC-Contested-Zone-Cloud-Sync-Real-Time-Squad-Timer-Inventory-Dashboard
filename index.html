@@ -146,6 +146,20 @@
         .btn-terminal   { text-shadow: 0 0 6px rgba(255,140,0,.35); }
         .btn-terminal:hover { box-shadow: 0 0 12px rgba(255,140,0,.25); }
 
+        /* --- CYCLE CALIBRATION --- */
+        .cal-block { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--terminal-border); }
+        .cal-status { font-family: var(--mono); font-size: 11px; letter-spacing: 0.5px; margin-bottom: 8px; }
+        .cal-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+        .btn-cal {
+            background: #14100b; border: 1px solid #3a2a17; color: var(--terminal-orange);
+            padding: 8px 10px; cursor: pointer; font-family: var(--heading); font-size: 9px;
+            font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; flex: 1; min-width: 110px;
+        }
+        .btn-cal:hover { border-color: var(--terminal-orange); background: rgba(255,140,0,.12); color: #fff; }
+        .btn-cal-clear { color: var(--text-muted); }
+        .btn-cal-clear:hover { color: var(--error-red); border-color: var(--error-red); background: rgba(239,68,68,.08); }
+        .cal-hint { font-size: 10px; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
+
         .conn-lamp { width: 12px; height: 12px; border-radius: 50%; background: #222; flex-shrink: 0; transition: background 0.2s; }
         .lamp-ok { background: var(--success-green); box-shadow: 0 0 10px var(--success-green); }
         /* Amber pulse while a read or write to the Google Sheet is in flight. */
@@ -285,6 +299,21 @@
                 <div id="h-timer" style="font-size:64px; font-weight:900;">--:--</div>
                 <div id="h-status" style="font-size:12px; margin-top:5px; text-transform:uppercase; letter-spacing:2px;">DETECTING...</div>
                 <button id="turn-in-btn" class="btn-terminal btn-turnin" onclick="personalTurnIn()">[ TURN_IN_ALL_KEYS ]</button>
+
+                <div class="cal-block">
+                    <span class="op-label">CYCLE CALIBRATION</span>
+                    <div id="cal-status" class="cal-status">BUILT-IN CYCLE</div>
+                    <div class="cal-btns">
+                        <button class="btn-cal" onclick="reportCalibration('opened')" title="Press the moment the hangar becomes enterable">[ IT JUST OPENED ]</button>
+                        <button class="btn-cal" onclick="reportCalibration('closed')" title="Press the moment entry closes and the alarms start">[ IT JUST CLOSED ]</button>
+                        <button class="btn-cal" onclick="reportCalibration('reset')" title="Press the moment the alarms stop and the cycle restarts">[ CYCLE RESET ]</button>
+                        <button class="btn-cal btn-cal-clear" onclick="clearCalibration()">[ RESET CAL ]</button>
+                    </div>
+                    <div class="cal-hint">
+                        Press one the moment you see it happen in game. Two matching reports from the squad
+                        correct the timer for everyone.
+                    </div>
+                </div>
             </div>
 
             <div class="lz-group">
@@ -881,33 +910,217 @@
 
 <script>
     const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbxJWc1Uq-9nDizcd-TYrniQ10VUcVqj4H7lHL5cjnuwOse7KSCe-jBDO0ojThvK_6t0YQ/exec';
+
+    // Storage that cannot take the page down with it.
+    //
+    // localStorage is not always available: browsers with site data blocked,
+    // Safari private mode quota errors, and any embedding that sandboxes the
+    // frame all make it throw on ACCESS, not just on write. Because the very
+    // first use was inside the CONFIG initialiser below, one throw left CONFIG
+    // permanently uninitialised and every later reference died in the temporal
+    // dead zone -- no timers, no tabs, no dashboard, just a blank shell with a
+    // single console error. Falling back to an in-memory map keeps the whole
+    // tool working for that session; only persistence between visits is lost,
+    // which is a far smaller loss than the page not running at all.
+    const store = (function () {
+        let ok = false;
+        try {
+            const probe = '__cz_probe__';
+            window.localStorage.setItem(probe, '1');
+            window.localStorage.removeItem(probe);
+            ok = true;
+        } catch (e) {
+            ok = false;
+        }
+        if (ok) {
+            return {
+                available: true,
+                getItem: k => { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+                setItem: (k, v) => { try { window.localStorage.setItem(k, v); } catch (e) {} },
+                removeItem: k => { try { window.localStorage.removeItem(k); } catch (e) {} },
+            };
+        }
+        const mem = {};
+        return {
+            available: false,
+            getItem: k => (k in mem ? mem[k] : null),
+            setItem: (k, v) => { mem[k] = String(v); },
+            removeItem: k => { delete mem[k]; },
+        };
+    })();
+
     const CONFIG = {
-        URL: localStorage.getItem('cz-custom-url') || DEFAULT_URL,
-        OPEN_WINDOW_SEC: 3900,
+        URL: store.getItem('cz-custom-url') || DEFAULT_URL,
+        // Executive Hangar cycle. The three phase LENGTHS are provable from the
+        // game files: records/missionscenarios/exechangarscenario.xml declares
+        // 11 phases summing to 11100s, which group exactly as
+        //   Charged_0..4            = 7200s  sealed
+        //   Charged_5 + Drained_1..4 = 3600s  enterable
+        //   Drained_5 ("alarm")      =  300s  lockdown
+        //
+        // The cycle's absolute START is NOT in the game files -- the scenario
+        // record carries no schedule -- so it can only come from observation.
+        // This epoch is the one contestedzonetimers.com publishes and is what
+        // the community is aligned to; verified against their live display to
+        // the second on 2026-08-04. Correct this value if the cycle is ever
+        // observed to shift; nothing else here needs to change.
+        CYCLE_START_UNIX: 1784265942,   // 2026-07-17 05:25:42 UTC, start of a sealed phase
+        PHASE_CLOSED_SEC: 7200,
+        PHASE_OPEN_SEC: 3600,
+        PHASE_ALARM_SEC: 300,
         CYCLE_LENGTH_SEC: 11100,
-        DRIFT_CORRECTION_SEC: 13,
         V_CYC: 1200000, V_OPEN: 60000   
     };
     const IDS = ['c1', 'c2', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7'];
     const REQUIRED_SET = ['BOARD_01', 'BOARD_02', 'BOARD_03', 'BOARD_04', 'BOARD_05', 'BOARD_06', 'BOARD_07'];    
     let inventory = [];
-    let currentVersion = parseInt(localStorage.getItem('cz-version') || 0);
+    let currentVersion = parseInt(store.getItem('cz-version') || 0);
     let isSyncing = false;
     let pushLock = false; 
 
+    // ---------------------------------------------------------------------
+    // CYCLE CALIBRATION
+    //
+    // The phase LENGTHS are provable from the game files, but the cycle's
+    // absolute start is not, so the built-in CYCLE_START_UNIX is an observed
+    // value that can go stale whenever CIG shifts the cycle. This lets anyone
+    // standing in the hangar re-anchor it from what they can actually see.
+    //
+    // A report stores only the cycle-start RESIDUE (mod 11100) -- that is all
+    // the timer needs, and it makes reports from different days comparable.
+    const CAL = {
+        KEY: 'cz-calibrations',
+        MIN_REPORTS: 2,          // agreeing reports before a SHARED correction is trusted
+        AGREE_WINDOW_SEC: 120,   // reports within this of the median count as agreeing
+        MAX_AGE_DAYS: 21,        // older reports are dropped, a stale anchor is worse than none
+    };
+
+    // Offset from the cycle start at which each observable transition happens.
+    const CAL_EVENTS = {
+        opened:   CONFIG.PHASE_CLOSED_SEC,                              // 7200, sealed -> open
+        closed:   CONFIG.PHASE_CLOSED_SEC + CONFIG.PHASE_OPEN_SEC,      // 10800, open -> lockdown
+        reset:    0,                                                    // lockdown -> sealed
+    };
+
+    function loadCalibrations() {
+        try { return JSON.parse(store.getItem(CAL.KEY)) || []; } catch(e) { return []; }
+    }
+    function saveCalibrations(list) {
+        try { store.setItem(CAL.KEY, JSON.stringify(list)); } catch(e) {}
+    }
+
+    function freshCalibrations(list) {
+        const cutoff = Math.floor(Date.now()/1000) - CAL.MAX_AGE_DAYS * 86400;
+        return (list || []).filter(r => r && typeof r.residue === 'number' && r.at > cutoff);
+    }
+
+    // Consensus across a set of residues. These live on a CIRCLE, so a plain
+    // mean or median is wrong: residues of 11090 and 10 are 20s apart, not
+    // 11080. Everything is measured relative to the first report and wrapped
+    // into [-cycle/2, +cycle/2] before taking the median.
+    function calConsensus(residues) {
+        const mod = CONFIG.CYCLE_LENGTH_SEC;
+        if (!residues.length) return null;
+        const ref = residues[0];
+        const rel = residues.map(v => {
+            let d = ((v - ref) % mod + mod) % mod;
+            if (d > mod / 2) d -= mod;
+            return d;
+        }).sort((a, b) => a - b);
+        const med = rel[Math.floor(rel.length / 2)];
+        const agreeing = rel.filter(d => Math.abs(d - med) <= CAL.AGREE_WINDOW_SEC);
+        const spread = agreeing.length ? Math.max(...agreeing.map(d => Math.abs(d - med))) : 0;
+        return {
+            residue: ((ref + med) % mod + mod) % mod,
+            agreeing: agreeing.length,
+            total: residues.length,
+            spread: Math.round(spread),
+        };
+    }
+
+    // Which cycle start the timer should actually use right now.
+    //   squad   -- enough independent reports agree, trust them
+    //   local   -- only your own report exists; you saw it, so it applies for
+    //              you, but it is not pushed onto the squad as settled
+    //   builtin -- nothing reported, use the shipped value
+    function effectiveCycleStart() {
+        const mod = CONFIG.CYCLE_LENGTH_SEC;
+        const reports = freshCalibrations(loadCalibrations());
+        const consensus = calConsensus(reports.map(r => r.residue));
+        if (consensus && consensus.agreeing >= CAL.MIN_REPORTS) {
+            return { residue: consensus.residue, source: 'squad', info: consensus };
+        }
+        const me = (document.getElementById('username') || {}).value || 'Op';
+        const mine = reports.filter(r => r.by === me);
+        if (mine.length) {
+            return { residue: mine[mine.length - 1].residue, source: 'local', info: consensus };
+        }
+        return { residue: ((CONFIG.CYCLE_START_UNIX % mod) + mod) % mod, source: 'builtin', info: consensus };
+    }
+
+    function reportCalibration(evt) {
+        const mod = CONFIG.CYCLE_LENGTH_SEC;
+        const offset = CAL_EVENTS[evt];
+        if (offset === undefined) return;
+        const now = Math.floor(Date.now() / 1000);
+        const residue = ((now - offset) % mod + mod) % mod;
+        const list = freshCalibrations(loadCalibrations());
+        const me = (document.getElementById('username') || {}).value || 'Op';
+        // One live report per person: a second report replaces your first
+        // rather than letting one loud observer outvote the squad.
+        const kept = list.filter(r => r.by !== me);
+        kept.push({ residue, at: now, by: me, evt, uid: now + '-' + me });
+        saveCalibrations(kept);
+        currentVersion++;
+        store.setItem('cz-version', currentVersion);
+        pushState();
+        renderCalibration();
+        updateTimers();
+    }
+
+    function clearCalibration() {
+        if (!confirm('Discard all calibration reports and go back to the built-in cycle?')) return;
+        saveCalibrations([]);
+        currentVersion++;
+        store.setItem('cz-version', currentVersion);
+        pushState();
+        renderCalibration();
+        updateTimers();
+    }
+
+    function renderCalibration() {
+        const el = document.getElementById('cal-status');
+        if (!el) return;
+        const eff = effectiveCycleStart();
+        const n = eff.info ? eff.info.total : 0;
+        if (eff.source === 'squad') {
+            el.textContent = `SQUAD CALIBRATED — ${eff.info.agreeing}/${n} reports agree, spread ${eff.info.spread}s`;
+            el.style.color = 'var(--success-green)';
+        } else if (eff.source === 'local') {
+            el.textContent = `YOUR REPORT ONLY — needs ${CAL.MIN_REPORTS} agreeing to become squad-wide`;
+            el.style.color = 'var(--terminal-orange)';
+        } else if (n) {
+            el.textContent = `REPORTS DISAGREE (${n}) — using built-in cycle`;
+            el.style.color = 'var(--error-red)';
+        } else {
+            el.textContent = 'BUILT-IN CYCLE — report a transition if this looks wrong';
+            el.style.color = '#8a7355';
+        }
+    }
+
     function saveCustomDB() {
         const val = document.getElementById('custom-url').value;
-        if(val && val.includes('script.google.com')) { localStorage.setItem('cz-custom-url', val); location.reload(); }
+        if(val && val.includes('script.google.com')) { store.setItem('cz-custom-url', val); location.reload(); }
     }
-    function resetDB() { localStorage.removeItem('cz-custom-url'); location.reload(); }
-    document.getElementById('custom-url').value = localStorage.getItem('cz-custom-url') || "";
+    function resetDB() { store.removeItem('cz-custom-url'); location.reload(); }
+    document.getElementById('custom-url').value = store.getItem('cz-custom-url') || "";
 
     // Load saved squad code
     const squadInput = document.getElementById('squad-code');
-    squadInput.value = localStorage.getItem('cz-active-squad') || "";
+    squadInput.value = store.getItem('cz-active-squad') || "";
 
     squadInput.addEventListener('input', (e) => { 
-        localStorage.setItem('cz-active-squad', e.target.value);
+        store.setItem('cz-active-squad', e.target.value);
         if (e.target.value.length >= 4) syncWithCloud(); 
     });
 
@@ -931,10 +1144,21 @@
             const cloudVersion = d.version || 0;
             if (cloudVersion > currentVersion || currentVersion === 0) {
                 currentVersion = cloudVersion;
-                localStorage.setItem('cz-version', currentVersion);
+                store.setItem('cz-version', currentVersion);
                 inventory = d.inventory || []; 
-                IDS.forEach(id => { if(d[id]) localStorage.setItem(`cz-${id}-timer`, d[id]); });
-                if(d.vaultRef) localStorage.setItem('cz-v-sync', d.vaultRef);
+                IDS.forEach(id => { if(d[id]) store.setItem(`cz-${id}-timer`, d[id]); });
+                if(d.vaultRef) store.setItem('cz-v-sync', d.vaultRef);
+                // Merge the squad's calibration reports with our own. Deduped
+                // by uid so a report is only ever counted once no matter how
+                // many times it round-trips through the sheet.
+                if (Array.isArray(d.calib)) {
+                    const seen = {};
+                    freshCalibrations(loadCalibrations()).concat(d.calib).forEach(r => {
+                        if (r && r.uid) seen[r.uid] = r;
+                    });
+                    saveCalibrations(freshCalibrations(Object.keys(seen).map(k => seen[k])));
+                    renderCalibration();
+                }
                 renderInventory(); 
             }
             setLamp('ok');
@@ -955,8 +1179,8 @@
         const code = squadInput.value; if(!code) return;
         pushLock = true;
         setLamp('sync');
-        const body = { groupCode: code, inventory: inventory, version: currentVersion, vaultRef: localStorage.getItem('cz-v-sync') };
-        IDS.forEach(id => body[id] = localStorage.getItem(`cz-${id}-timer`) || 0);
+        const body = { groupCode: code, inventory: inventory, version: currentVersion, vaultRef: store.getItem('cz-v-sync'), calib: freshCalibrations(loadCalibrations()) };
+        IDS.forEach(id => body[id] = store.getItem(`cz-${id}-timer`) || 0);
         const f = document.createElement('form'); f.method = 'POST'; f.action = CONFIG.URL; f.target = 'h_ifr';
         const i = document.createElement('input'); i.name = 'payload'; i.value = JSON.stringify(body);
         f.appendChild(i);
@@ -979,22 +1203,22 @@
         if(!confirm(`CLEAR ALL ${personalItems.length} ITEMS FROM PERSONAL?`)) return;
         inventory = inventory.filter(i => i.loc !== 'Personal');
         currentVersion++;
-        localStorage.setItem('cz-version', currentVersion);
+        store.setItem('cz-version', currentVersion);
         pushState();
     }
 
     function collectItem(id, name, sec) {
         const user = document.getElementById('username').value || "Op";
-        localStorage.setItem(`cz-${id}-timer`, Date.now() + (sec * 1000));
+        store.setItem(`cz-${id}-timer`, Date.now() + (sec * 1000));
         currentVersion++;
-        localStorage.setItem('cz-version', currentVersion);
+        store.setItem('cz-version', currentVersion);
         inventory.push({ uid: Date.now() + Math.random(), id, name, loc: 'Personal', owner: user });
         pushState();
     }
 
     function dropItem(uid) {
         currentVersion++;
-        localStorage.setItem('cz-version', currentVersion);
+        store.setItem('cz-version', currentVersion);
         inventory = inventory.filter(i => i.uid !== uid);
         pushState();
     }
@@ -1007,7 +1231,7 @@
             const item = inventory.find(i => i.uid === uid); 
             if(item) { 
                 currentVersion++; 
-                localStorage.setItem('cz-version', currentVersion); 
+                store.setItem('cz-version', currentVersion); 
                 item.loc = target; 
                 item.owner = currentUser;
                 pushState(); 
@@ -1015,11 +1239,11 @@
         }
     }
 
-    function manualSync(t) { if(t==='v') localStorage.setItem('cz-v-sync', Date.now()); pushState(); }
+    function manualSync(t) { if(t==='v') store.setItem('cz-v-sync', Date.now()); pushState(); }
 
     function adjustTimer(id) {
         let m = prompt("Minutes remaining:");
-        if(m && !isNaN(m)) { localStorage.setItem(`cz-${id}-timer`, Date.now() + (parseInt(m)*60000)); pushState(); }
+        if(m && !isNaN(m)) { store.setItem(`cz-${id}-timer`, Date.now() + (parseInt(m)*60000)); pushState(); }
     }
 
     function renderInventory() {
@@ -1043,21 +1267,32 @@
     
     function updateTimers() {
         const nowMs = Date.now();
-        const cyclePosition = (Math.floor(nowMs / 1000) + CONFIG.DRIFT_CORRECTION_SEC) % CONFIG.CYCLE_LENGTH_SEC;
-        const isHangarOpen = cyclePosition < CONFIG.OPEN_WINDOW_SEC;
-        const hRem = isHangarOpen ? (CONFIG.OPEN_WINDOW_SEC - cyclePosition) : (CONFIG.CYCLE_LENGTH_SEC - cyclePosition);
-        
+        // Position within the cycle, measured from the real epoch. The double
+        // modulo keeps this correct for any clock earlier than the epoch,
+        // where a plain % would return a negative offset.
+        const cycleAnchor = effectiveCycleStart().residue;
+        const cyclePosition = ((Math.floor(nowMs / 1000) - cycleAnchor) % CONFIG.CYCLE_LENGTH_SEC + CONFIG.CYCLE_LENGTH_SEC) % CONFIG.CYCLE_LENGTH_SEC;
+        const openStart = CONFIG.PHASE_CLOSED_SEC;                       // 7200
+        const openEnd   = openStart + CONFIG.PHASE_OPEN_SEC;             // 10800
+        const isHangarOpen = cyclePosition >= openStart && cyclePosition < openEnd;
+        const isLockdown   = cyclePosition >= openEnd;
+
+        let hRem, hLabel, hColor;
+        if (isHangarOpen)      { hRem = openEnd - cyclePosition;                    hLabel = "HANGAR_OPEN";     hColor = 'var(--success-green)'; }
+        else if (isLockdown)   { hRem = CONFIG.CYCLE_LENGTH_SEC - cyclePosition;    hLabel = "HANGAR_LOCKDOWN"; hColor = 'var(--terminal-orange)'; }
+        else                   { hRem = openStart - cyclePosition;                  hLabel = "HANGAR_CLOSED";   hColor = 'var(--error-red)'; }
+
         const hTimerEl = document.getElementById('h-timer');
         const hStatusEl = document.getElementById('h-status');
-        
+
         if(hTimerEl && hStatusEl) {
             hTimerEl.textContent = `${String(Math.floor(hRem / 60)).padStart(2, '0')}:${String(hRem % 60).padStart(2, '0')}`;
-            hTimerEl.style.color = isHangarOpen ? 'var(--success-green)' : 'var(--error-red)';
-            hStatusEl.textContent = isHangarOpen ? "HANGAR_OPEN" : "HANGAR_CLOSED";
-            hStatusEl.style.color = isHangarOpen ? 'var(--success-green)' : 'var(--error-red)';
+            hTimerEl.style.color = hColor;
+            hStatusEl.textContent = hLabel;
+            hStatusEl.style.color = hColor;
         }
 
-        const vS = parseInt(localStorage.getItem('cz-v-sync'));
+        const vS = parseInt(store.getItem('cz-v-sync'));
         if(vS) {
             const elapsed = (nowMs - vS) % CONFIG.V_CYC;
             const isVO = elapsed < CONFIG.V_OPEN;
@@ -1070,7 +1305,7 @@
         }
 
         IDS.forEach(id => {
-            const exp = parseInt(localStorage.getItem(`cz-${id}-timer`)); const el = document.getElementById(`${id}-timer`);
+            const exp = parseInt(store.getItem(`cz-${id}-timer`)); const el = document.getElementById(`${id}-timer`);
             if(el) {
                 if(exp && exp > nowMs) {
                     const rem = Math.ceil((exp - nowMs) / 1000);
@@ -1127,6 +1362,7 @@
 
     // --- EXECUTION START ---
     renderInventory();
+    renderCalibration();
     updateTimers(); // Run once immediately
     setInterval(updateTimers, 1000);
     setInterval(syncWithCloud, 15000);
@@ -1158,7 +1394,7 @@
     <h3>Ops Dashboard</h3>
     <p>
         The live half. A large countdown shows whether the Executive Hangar is currently open or sealed and
-        how long until that flips, running on the hangar's fixed 185 minute cycle with a 65 minute entry
+        how long until that flips, running on the hangar's fixed 185 minute cycle with a 60 minute entry
         window. Below it sit individual timers for the two supervisor keycards and all seven comp boards
         across Checkmate Station, Orbituary and Ruin Station, plus a separate short-cycle timer for the Ruin
         Station vault door that you sync the moment you see it open. The squad storage panel on the right
@@ -1241,7 +1477,7 @@
     { "@type": "HowToStep", "name": "Set your name", "text": "Enter a user name so every item you collect is tagged with who is carrying it." },
     { "@type": "HowToStep", "name": "Log collections", "text": "Press COLLECT when you pick up a comp board or supervisor key to start that spot's respawn timer." },
     { "@type": "HowToStep", "name": "Track handoffs", "text": "Use MOVE when you pass an item to someone else or stash it, so the board shows where it really is." },
-    { "@type": "HowToStep", "name": "Open the hangar", "text": "When the squad holds all seven comp boards, the ready banner fires and you can open the Executive Hangar during its 65 minute window." }
+    { "@type": "HowToStep", "name": "Open the hangar", "text": "When the squad holds all seven comp boards, the ready banner fires and you can open the Executive Hangar during its 60 minute window." }
   ]
 }
 </script>
