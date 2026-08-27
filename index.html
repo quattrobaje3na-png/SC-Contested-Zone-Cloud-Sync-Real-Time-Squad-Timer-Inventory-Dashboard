@@ -1521,7 +1521,10 @@
     function dropItem(uid) {
         currentVersion++;
         store.setItem('cz-version', currentVersion);
-        inventory = inventory.filter(i => i.uid !== uid);
+        // Strings both sides: a locally collected item carries a
+        // numeric uid, a shared one carries its item key, and the
+        // click handler always hands us a string.
+        inventory = inventory.filter(i => String(i.uid) !== String(uid));
         pushState();
     }
 
@@ -1530,7 +1533,7 @@
         const valid = ['Checkmate', 'Orbit', 'Ruin', 'Personal'];
         const currentUser = document.getElementById('username').value || "Op";
         if(valid.includes(target)) { 
-            const item = inventory.find(i => i.uid === uid); 
+            const item = inventory.find(i => String(i.uid) === String(uid)); 
             if(item) { 
                 currentVersion++; 
                 store.setItem('cz-version', currentVersion); 
@@ -1555,7 +1558,7 @@
             container.innerHTML = `<span class="loc-title">${loc === 'Personal' ? 'OPERATOR_INV' : loc.toUpperCase()}</span>`;
             items.forEach(item => {
                 const div = document.createElement('div'); div.className = 'inv-item'; div.style.borderLeftColor = getLocColor(loc);
-                div.innerHTML = `<div>${item.name}<br><small style="color:#555">BY: ${item.owner}</small></div><div style="display:flex; gap:3px;"><button class="btn-mini" onclick="moveItem(${item.uid})">MOVE</button><button class="btn-mini" style="color:var(--error-red)" onclick="dropItem(${item.uid})">X</button></div>`;
+                div.innerHTML = `<div>${item.name}<br><small style="color:#555">BY: ${item.owner}</small></div><div style="display:flex; gap:3px;"><button class="btn-mini" onclick="moveItem('${item.uid}')">MOVE</button><button class="btn-mini" style="color:var(--error-red)" onclick="dropItem('${item.uid}')">X</button></div>`;
                 container.appendChild(div);
             });
         });
