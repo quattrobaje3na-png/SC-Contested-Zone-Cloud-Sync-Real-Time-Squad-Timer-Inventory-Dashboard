@@ -1333,11 +1333,21 @@
                 return { uid: k, id: it.id, name: it.name || k,
                          loc: it.loc || 'Personal', owner: it.owner || 'Op' };
             });
+            /* CLEAR WHAT THIS SQUAD DOES NOT HAVE.
+               Timers live in localStorage keyed by item id alone, with no
+               squad in the key. Only ever writing the ones the new board
+               HAS would leave the previous squad's timers sitting there --
+               and push() sends every local timer, so switching codes
+               silently poured one squad's respawns into another's board.
+               Measured: opening a squad with 8 timers and then switching
+               to one with 1 wrote all 8 into the second. */
             const timers = d.timers || {};
             IDS.forEach(function (id) {
                 if (timers[id]) store.setItem('cz-' + id + '-timer', timers[id]);
+                else store.removeItem('cz-' + id + '-timer');
             });
             if (d.vaultRef) store.setItem('cz-v-sync', d.vaultRef);
+            else store.removeItem('cz-v-sync');
             renderInventory();
             say('live — ' + inventory.length + ' item(s)');
             setLamp('ok');
