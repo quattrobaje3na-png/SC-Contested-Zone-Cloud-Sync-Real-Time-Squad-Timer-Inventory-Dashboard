@@ -1209,11 +1209,24 @@
 
         /* The node for the current squad code, or null -- null means every
            caller falls through to the Sheet. */
+        /* ANY squad code, not just a HUD one. The sheet this replaces
+           accepted free text and 43 squads used it, so refusing anything
+           that is not a checksummed code would lock every one of them out.
+
+           Sanitised exactly as migrate_cz_sheet.py sanitised it -- RTDB
+           forbids . $ # [ ] / in a key, so `redscar_3.9` is stored as
+           `redscar_3_9` and typing the original still finds it. */
+        function roomKey(raw) {
+            return String(raw || '').trim().replace(/[^0-9A-Za-z_-]/g, '_');
+        }
+
         function path() {
-            if (!db || !user) return null;
-            const code = normaliseCode((document.getElementById('squad-code') || {}).value);
-            if (!code) return null;
-            return 'rooms/' + code + '/cz';
+            // NO `user` CHECK. An account is not required to sync -- the
+            // squad code is the credential, exactly as it was in the sheet.
+            if (!db) return null;
+            const key = roomKey((document.getElementById('squad-code') || {}).value);
+            if (!key) return null;
+            return 'rooms/' + key + '/cz';
         }
 
         function active() { return !!path(); }
@@ -1225,12 +1238,14 @@
                 db = firebase.database();
                 const b = document.getElementById('cz-login');
                 if (b) b.style.display = '';
+                // Attach NOW, not on sign-in. Syncing does not need an
+                // account; signing in only adds attribution to writes.
+                if (active()) attach();
                 firebase.auth().onAuthStateChanged(function (u) {
                     user = u || null;
                     if (b) b.textContent = user ? '[ LOGOUT ]' : '[ LOGIN ]';
-                    say(user ? (active() ? 'HUD sync' : 'signed in — squad code is not a HUD code')
-                             : '');
-                    if (user && active()) attach(); else detach();
+                    // Re-attach so subsequent writes carry (or drop) `by`.
+                    if (active()) attach(); else detach();
                 });
             } catch (err) { /* stay on the Sheet */ }
         }
@@ -1350,14 +1365,18 @@
                 // that shared key is the whole reason the two tools agree.
                 const key = String(it.name);
                 live[key] = true;
-                upd['inventory/' + key] = {
+                const row = {
                     id: String(it.id).slice(0, 64),
                     name: key.slice(0, 120),
                     loc: String(it.loc).slice(0, 48),
                     owner: String(it.owner || 'Op').slice(0, 48),
-                    ts: firebase.database.ServerValue.TIMESTAMP,
-                    by: user.uid
+                    ts: firebase.database.ServerValue.TIMESTAMP
                 };
+                // The rule pins `by` to auth.uid, so sending it while
+                // signed out fails the WHOLE write. Present means "a real
+                // account wrote this", and it cannot be forged.
+                if (user) row.by = user.uid;
+                upd['inventory/' + key] = row;
             });
             lastRemoteKeys.forEach(function (k) {
                 if (!live[k]) upd['inventory/' + k] = null;   // turned in
@@ -1368,7 +1387,7 @@
             });
             const vault = parseInt(store.getItem('cz-v-sync') || 0, 10);
             if (vault > 0) upd['vaultRef'] = vault;
-            upd['lastBy'] = user.uid;
+            if (user) upd['lastBy'] = user.uid;
             upd['lastHandle'] = ((document.getElementById('username') || {}).value
                                  || 'Op').slice(0, 48);
             upd['lastTs'] = firebase.database.ServerValue.TIMESTAMP;
@@ -1460,13 +1479,19 @@
        are untouched above. */
     (function () {
         const _sync = syncWithCloud, _push = pushState;
+        // THE GOOGLE SHEET IS RETIRED. Its 43 squads were migrated into
+        // Firebase on 2026-08-27 and nothing reads the sheet any more, so
+        // falling back to it would write somewhere nobody looks. The
+        // originals are kept only for the case where the Firebase SDK
+        // itself failed to load, which would otherwise leave the tool with
+        // no sync at all.
         syncWithCloud = function () {
             try { if (CZCloud.active() && CZCloud.pull()) return; } catch (e) {}
-            return _sync.apply(this, arguments);
+            if (typeof firebase === 'undefined') return _sync.apply(this, arguments);
         };
         pushState = function () {
             try { if (CZCloud.active() && CZCloud.push()) return; } catch (e) {}
-            return _push.apply(this, arguments);
+            if (typeof firebase === 'undefined') return _push.apply(this, arguments);
         };
     })();
 
