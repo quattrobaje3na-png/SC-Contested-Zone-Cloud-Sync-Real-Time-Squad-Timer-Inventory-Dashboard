@@ -246,6 +246,32 @@
         .seo-band .lede { font-size: 14px; color: #eee; }
         .seo-band hr { border: none; border-top: 1px solid #222; margin: 22px 0; }
         .seo-foot { border-top: 2px solid var(--terminal-orange); margin-top: 10px; background: #050505; }
+        /* --- SYNC: ORG (PILOT LINK) / LEGACY SQUAD CODE / THIS DEVICE --- */
+        .sync-mode { border: 1px solid #3a2a17; padding: 4px 10px 6px; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: #d8cbb6; }
+        .sync-mode legend { font-family: var(--mono); font-size: 12px; color: #c4ab86; padding: 0 4px; letter-spacing: .5px; }
+        .sync-mode label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 28px; }
+        .sync-mode input { accent-color: var(--terminal-orange); width: 16px; height: 16px; margin: 0; }
+        .sync-state { font-family: var(--mono); font-size: 12px; color: #c4ab86; }
+        .sync-panel { background: #0b0907; border-bottom: 1px solid #3a2a17; padding: 10px 12px; display: grid; gap: 8px; }
+        .sync-panel[hidden], #org-signed-in[hidden], #org-signed-out[hidden], #org-requests[hidden], #org-invite-row[hidden] { display: none; }
+        .sync-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .sync-note { font-size: 13px; color: #c4ab86; max-width: 70ch; }
+        .sync-note b { color: #f0e6d6; font-weight: 600; }
+        .sync-label { font-family: var(--mono); font-size: 12px; color: #d8cbb6; letter-spacing: .5px; text-transform: uppercase; }
+        .sync-btn { width: auto; padding: 0 14px; min-height: 32px; }
+        .sync-header .btn-terminal, .sync-panel .btn-terminal, .sync-panel .btn-mini { font-size: 12px; }
+        .sync-panel .btn-mini { min-height: 28px; padding: 0 10px; }
+        .org-code-input { max-width: 150px; text-transform: uppercase; letter-spacing: 2px; }
+        .org-invite { flex: 1 1 260px; min-width: 0; font-size: 12px; }
+        .org-request-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+        .org-request-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: #f0e6d6; }
+        #org-status.is-good { color: var(--success-green); }
+        #org-status.is-warn { color: var(--terminal-orange); }
+        .db-config-block[hidden] { display: none; }
+        .name-note { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+        .name-note[hidden] { display: none; }
+        .name-link { color: var(--terminal-orange); font-size: 13px; }
+        #username[readonly] { border-style: dashed; cursor: default; }
     </style>
     <meta name="description" content="Star Citizen contested zone ship list and ship parts from the Executive Hangar reward pool, with real drop chances, plus a live squad timer for Pyro.">
     <meta name="robots" content="index, follow">
@@ -267,11 +293,11 @@
 <header class="seo-band">
     <h1>Star Citizen Contested Zone Ship List, Ship Parts and Squad Timer</h1>
     <p class="lede">
-        A free, no-signup tool for Pyro contested zones. The Intel tab is a complete Star Citizen contested
+        A free tool for Pyro contested zones. The Intel tab is a complete Star Citizen contested
         zone ship list: every ship the Executive Hangar can reward, its real drop chance, and the ship parts
         each one arrives fitted with, plus the components that spawn as loot in the reward room. The Ops tab
-        is a live squad board where everyone types the same code to share comp board timers, supervisor key
-        timers and who is carrying which item.
+        is a live board your org shares after signing in with Pilot Link: comp board timers, supervisor key
+        timers and who is carrying which item. The Intel tab and the timers work without an account.
     </p>
 </header>
 
@@ -280,12 +306,54 @@
     <div class="sticky-top">
     <div class="sync-header">
         <div id="indicator" class="conn-lamp"></div>
-        <input type="text" id="squad-code" class="header-input" placeholder="SQUAD_CODE" aria-label="Squad Code">
         <input type="text" id="username" class="header-input" placeholder="USER_NAME" aria-label="User Name">
         <button class="btn-terminal" style="width:auto; padding: 0 15px;" onclick="syncWithCloud()">[ SYNC ]</button>
-        <button id="cz-login" class="btn-terminal" style="width:auto; padding: 0 15px; display:none;"
-                onclick="CZCloud.toggle()">[ LOGIN ]</button>
-        <span id="cz-cloud-state" style="font-size:11px; opacity:.75;"></span>
+        <fieldset class="sync-mode" id="sync-mode">
+            <legend>Share the board with</legend>
+            <label><input type="radio" name="cz-mode" value="org"> My org (Pilot Link)</label>
+            <label><input type="radio" name="cz-mode" value="squad"> Legacy squad code</label>
+            <label><input type="radio" name="cz-mode" value="local"> Nobody (this device only)</label>
+        </fieldset>
+        <span id="cz-cloud-state" class="sync-state" role="status" aria-live="polite"></span>
+    </div>
+    <p class="sync-panel name-note" id="name-note" hidden>
+        <span id="name-note-text" class="sync-note"></span>
+        <a class="name-link" href="https://citizen-starter-guide.com/profile-hangar/" target="_blank" rel="noopener">Open My Profile &amp; Hangar</a>
+    </p>
+    <div class="sync-panel" id="panel-org" hidden>
+        <div class="sync-row" id="org-signed-out">
+            <button id="cz-login" class="btn-terminal sync-btn" type="button" onclick="CZCloud.toggle()">[ SIGN IN WITH PILOT LINK ]</button>
+            <span class="sync-note">Pilot Link is the Google sign-in the Location Finder, Hauling Loop Finder and My Hangar use. Until you sign in, timers stay on this device.</span>
+        </div>
+        <div id="org-signed-in" hidden>
+            <div class="sync-row">
+                <span class="sync-note">Signed in as <b id="cz-who"></b></span>
+                <button class="btn-mini" type="button" onclick="CZCloud.toggle()">SIGN OUT</button>
+            </div>
+            <div class="sync-row">
+                <label class="sync-label" for="org-code">Org code</label>
+                <input type="text" id="org-code" class="header-input org-code-input" placeholder="e.g. 7K2Q9F" maxlength="12" autocomplete="off" spellcheck="false">
+                <button class="btn-terminal sync-btn" type="button" onclick="CZOrg.join()">[ USE THIS ORG ]</button>
+                <button class="btn-terminal sync-btn" type="button" onclick="CZOrg.create()">[ CREATE A NEW ORG ]</button>
+            </div>
+            <div class="sync-row"><span id="org-status" class="sync-note"></span></div>
+            <div class="sync-row" id="org-invite-row" hidden>
+                <span class="sync-note">Invite link:</span>
+                <input type="text" id="org-invite" class="header-input org-invite" readonly aria-label="Invite link">
+                <button class="btn-mini" type="button" onclick="CZOrg.copyInvite()">COPY</button>
+            </div>
+            <div id="org-requests" hidden>
+                <span class="sync-label">Asking to join</span>
+                <ul id="org-request-list" class="org-request-list"></ul>
+            </div>
+        </div>
+    </div>
+    <div class="sync-panel" id="panel-squad" hidden>
+        <div class="sync-row">
+            <label class="sync-label" for="squad-code">Squad code</label>
+            <input type="text" id="squad-code" class="header-input" placeholder="SQUAD_CODE" aria-label="Squad Code">
+            <span class="sync-note">The old way: anyone who types the same code shares the board, with no sign-in. Existing squad codes keep working. Moving to an org keeps strangers off your board.</span>
+        </div>
     </div>
 
 
@@ -386,7 +454,7 @@
 
             <div class="help-block">
                 <b>COMM_CHANNEL_HELP:</b><br><br>
-                1. <b>SQUAD_CODE</b> links team.<br>
+                1. <b>MY ORG</b> shares the board with your approved org members (sign in with Pilot Link). <b>LEGACY SQUAD CODE</b> still works for older groups.<br>
                 2. <b>TURN_IN_ALL_KEYS</b> clears only items in <b>OPERATOR_INV</b>.<br>
                 3. Clicking <b>MOVE</b> updates the item holder's name to you.
             </div>
@@ -915,6 +983,178 @@
 </div>
 
 <script>
+/* org_core.js: the org part of My Profile & Hangar, on the LIVE org model that the
+   Org Tool and Wikelo Org Sync already use (project sc-crew-resource-finder, RTDB):
+     orgs/<code>/meta/owner      first claimant, write-once, never changes
+     orgs/<code>/meta/name       owner writes
+     orgs/<code>/members/<uid>   {name, ts}: owner writes; a member may delete or rename their own
+     orgs/<code>/requests/<uid>  {name, ts}: the player writes their own; the owner deletes
+   Codes are the Org Tool's normaliseOrgCode / newOrgCode, so a code made here works there
+   and in Wikelo Org Sync. RTDB rules see the PRE-write root, so every action writes in the
+   Org Tool's order: owner first, then membership. The uid is always the signed-in user's;
+   nothing here takes a uid from a link or a form. No double ampersands (WordPress). */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' ? module.exports : false) { module.exports = api; } else { root.CSGOrg = api; }
+}(this, function () {
+  'use strict';
+  var ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', CODE_LEN = 5;
+  var CODE_RE = /^o_[0-9A-HJKMNP-TV-Z]{6}$/;
+  var NAME_MAX = 40, ORG_NAME_MAX = 48;
+  function checkChar(body) {
+    var total = 0;
+    for (var i = 0; i < body.length; i++) {
+      var v = ALPHABET.indexOf(body.charAt(i));
+      if (v < 0) { return null; }
+      total += (i + 1) * v;
+    }
+    return ALPHABET.charAt(total % ALPHABET.length);
+  }
+  /* The Org Tool's normaliseOrgCode, line for line: forgiving about case, spaces,
+     dashes, I/L/O/U look-alikes and an "o" prefix; strict about the check character. */
+  function normalise(raw) {
+    if (!raw) { return null; }
+    var t = String(raw).replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    if (t.charAt(0) === 'O' ? t.length === CODE_LEN + 2 : false) { t = t.slice(1); }
+    t = t.replace(/[IL]/g, '1').replace(/O/g, '0').replace(/U/g, 'V');
+    if (t.length !== CODE_LEN + 1) { return null; }
+    for (var i = 0; i < t.length; i++) { if (ALPHABET.indexOf(t.charAt(i)) < 0) { return null; } }
+    if (checkChar(t.slice(0, -1)) !== t.slice(-1)) { return null; }
+    return 'o_' + t;
+  }
+  /* bytes: a function giving n random bytes (crypto.getRandomValues in the page). */
+  function newCode(bytes) {
+    var buf = bytes(CODE_LEN), body = '';
+    for (var i = 0; i < CODE_LEN; i++) { body += ALPHABET.charAt(buf[i] % 32); }
+    return 'o_' + body + checkChar(body);
+  }
+  function isCode(c) { return CODE_RE.test(String(c || '')); }
+  function show(code) { return isCode(code) ? code.slice(2) : ''; }
+  /* The Wikelo Org Sync invite format: <page>#join=CODE. */
+  function fromHash(hash) {
+    var m = /(^|[#&])join=([0-9A-Za-z_-]{1,20})/.exec(String(hash || ''));
+    return m ? normalise(m[2]) : null;
+  }
+  function inviteLink(pageUrl, code) {
+    return isCode(code) ? String(pageUrl || '').split('#')[0] + '#join=' + show(code) : '';
+  }
+  /* Names are untrusted text: trimmed, control characters out, capped to the rule's
+     limit. The page only ever puts them in textContent. */
+  function cleanName(s, max, fallback) {
+    var t = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+    return t ? t : (fallback || '');
+  }
+  function memberName(s) { return cleanName(s, NAME_MAX, 'Member'); }
+  function orgName(s) { return cleanName(s, ORG_NAME_MAX, ''); }
+  /* The list a page draws from a members or requests node: [{uid, name, ts}], owner
+     first, then by name. Entries that are not objects are dropped. */
+  function people(node, owner) {
+    if (!node ? true : typeof node !== 'object') { return []; }
+    return Object.keys(node).filter(function (u) { return node[u] ? typeof node[u] === 'object' : false; }).map(function (u) {
+      return {uid: u, name: memberName(node[u].name), ts: typeof node[u].ts === 'number' ? node[u].ts : 0, owner: u === owner};
+    }).sort(function (a, b) { return (a.owner === b.owner) ? a.name.localeCompare(b.name) : (a.owner ? -1 : 1); });
+  }
+  /* api(db, uid, TS): db is firebase.database() (or a stand-in with ref(path).set,
+     .remove, .once('value')); uid the signed-in user's; TS the server timestamp value. */
+  function api(db, uid, TS) {
+    function ref(code, path) { return db.ref('orgs/' + code + (path ? '/' + path : '')); }
+    function need(code) { return isCode(code) ? null : Promise.reject(new Error('code')); }
+    function quiet(p) { return p.then(function () { return true; }, function () { return false; }); }
+    /* owner | member | pending | none | unclaimed. A refused read is an answer ("not
+       in it"), as in the Org Tool; only a failed meta read is an error. */
+    function resolve(code) {
+      var bad = need(code); if (bad) { return bad; }
+      return ref(code, 'meta').once('value').then(function (snap) {
+        var meta = snap.val() || {};
+        var out = {code: code, owner: typeof meta.owner === 'string' ? meta.owner : '', name: orgName(meta.name)};
+        if (!out.owner) { out.role = 'unclaimed'; return out; }
+        if (out.owner === uid) { out.role = 'owner'; return out; }
+        function pending() {
+          return ref(code, 'requests/' + uid).once('value').then(function (r) { out.role = r.exists() ? 'pending' : 'none'; return out; }, function () { out.role = 'none'; return out; });
+        }
+        return ref(code, 'members/' + uid).once('value').then(function (m) {
+          if (m.exists()) { out.role = 'member'; return out; }
+          return pending();
+        }, pending);
+      });
+    }
+    /* Claim a fresh code: owner, created, name, then the owner's own member row. */
+    function create(code, name, myName) {
+      var bad = need(code); if (bad) { return bad; }
+      var n = orgName(name);
+      return ref(code, 'meta/owner').set(uid)
+        .then(function () { return ref(code, 'meta/created').set(TS); })
+        .then(function () { return n ? ref(code, 'meta/name').set(n) : null; })
+        .then(function () { return ref(code, 'members/' + uid).set({name: memberName(myName), ts: TS}); })
+        .then(function () { return code; });
+    }
+    /* Ask to join: only an org that has an owner, and never your own. */
+    function request(code, myName) {
+      var bad = need(code); if (bad) { return bad; }
+      return ref(code, 'meta/owner').once('value').then(function (s) {
+        if (!s.exists()) { throw new Error('none'); }
+        if (s.val() === uid) { return 'owner'; }
+        return ref(code, 'requests/' + uid).set({name: memberName(myName), ts: TS}).then(function () { return 'pending'; });
+      });
+    }
+    function cancel(code) { var bad = need(code); if (bad) { return bad; } return ref(code, 'requests/' + uid).remove(); }
+    /* Owner only (the rules refuse anyone else). Member row first, then the request,
+       so a half-done approve leaves the player in, not dropped. */
+    function approve(code, who, name) {
+      var bad = need(code); if (bad) { return bad; }
+      if (who === uid) { return Promise.reject(new Error('self')); }
+      return ref(code, 'members/' + who).set({name: memberName(name), ts: TS})
+        .then(function () { return ref(code, 'requests/' + who).remove(); });
+    }
+    function decline(code, who) {
+      var bad = need(code); if (bad) { return bad; }
+      if (who === uid) { return Promise.reject(new Error('self')); }
+      return ref(code, 'requests/' + who).remove();
+    }
+    /* Wikelo Org Sync keeps a member's holdings and pledges under the org; only a
+       member or the owner can delete them, so they go BEFORE the membership. Best effort:
+       a refusal there must not stop the removal. */
+    function dropWikelo(code, who) {
+      return quiet(ref(code, 'wikelo/inv/' + who).remove()).then(function () { return quiet(ref(code, 'wikelo/pledge/' + who).remove()); });
+    }
+    function remove(code, who, owner) {
+      var bad = need(code); if (bad) { return bad; }
+      if (who === uid ? true : who === owner) { return Promise.reject(new Error('self')); }
+      return dropWikelo(code, who).then(function () { return ref(code, 'members/' + who).remove(); });
+    }
+    /* A member leaves. The owner cannot: meta/owner never changes. */
+    function leave(code, owner) {
+      var bad = need(code); if (bad) { return bad; }
+      if (owner === uid) { return Promise.reject(new Error('owner')); }
+      return dropWikelo(code, uid)
+        .then(function () { return ref(code, 'members/' + uid).remove(); })
+        .then(function () { return quiet(ref(code, 'requests/' + uid).remove()); });
+    }
+    function rename(code, name) {
+      var bad = need(code); if (bad) { return bad; }
+      var n = orgName(name);
+      if (!n) { return Promise.reject(new Error('name')); }
+      return ref(code, 'meta/name').set(n).then(function () { return n; });
+    }
+    /* The rules let a member rewrite their own existing row (name and ts only). */
+    function setMyName(code, name) {
+      var bad = need(code); if (bad) { return bad; }
+      return ref(code, 'members/' + uid).set({name: memberName(name), ts: TS});
+    }
+    function watch(code, path, cb) {
+      var r = ref(code, path);
+      r.on('value', function (s) { cb(s.val()); }, function () { cb(null); });
+      return function () { r.off(); };
+    }
+    return {resolve: resolve, create: create, request: request, cancel: cancel, approve: approve, decline: decline,
+      remove: remove, leave: leave, rename: rename, setMyName: setMyName, watch: watch};
+  }
+  return {ALPHABET: ALPHABET, CODE_LEN: CODE_LEN, NAME_MAX: NAME_MAX, ORG_NAME_MAX: ORG_NAME_MAX,
+    checkChar: checkChar, normalise: normalise, newCode: newCode, isCode: isCode, show: show,
+    fromHash: fromHash, inviteLink: inviteLink, memberName: memberName, orgName: orgName, people: people, api: api};
+}));
+</script>
+<script>
     const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbxJWc1Uq-9nDizcd-TYrniQ10VUcVqj4H7lHL5cjnuwOse7KSCe-jBDO0ojThvK_6t0YQ/exec';
 
     // Storage that cannot take the page down with it.
@@ -1090,6 +1330,7 @@
     function clearCalibration() {
         if (!confirm('Discard all calibration reports and go back to the built-in cycle?')) return;
         saveCalibrations([]);
+        try { CZCloud._clearCalib = true; } catch (e) {}
         currentVersion++;
         store.setItem('cz-version', currentVersion);
         pushState();
@@ -1108,6 +1349,9 @@
         } else if (eff.source === 'local') {
             el.textContent = `YOUR REPORT ONLY — needs ${CAL.MIN_REPORTS} agreeing to become squad-wide`;
             el.style.color = 'var(--terminal-orange)';
+        } else if (n && n < CAL.MIN_REPORTS) {
+            el.textContent = `${n} SQUAD REPORT: needs ${CAL.MIN_REPORTS} agreeing to become squad-wide`;
+            el.style.color = 'var(--terminal-orange)';
         } else if (n) {
             el.textContent = `REPORTS DISAGREE (${n}) — using built-in cycle`;
             el.style.color = 'var(--error-red)';
@@ -1124,38 +1368,68 @@
     function resetDB() { store.removeItem('cz-custom-url'); location.reload(); }
     document.getElementById('custom-url').value = store.getItem('cz-custom-url') || "";
 
-    // Load saved squad code
+    /* ── SYNC MODE ───────────────────────────────────────────────────────
+       Three ways to share the board, picked in the header:
+         org    PRIMARY. Pilot Link sign-in plus an org code. The board lives
+                at orgs/<code>/cz and only the org's approved members and its
+                owner can read or write it (rule: deploy_cz_org.py,
+                CZ_ORG_SYNC_RULE_BACKEND_REQUEST.md). Same orgs, codes and
+                approvals as the Org Tool, My Hangar and Wikelo Org Sync.
+         squad  LEGACY. The free-text squad code at rooms/<code>/cz: no
+                account, anyone who types the code shares the board. Kept so
+                the groups migrated off the Google Sheet keep working.
+         local  Nothing leaves this device.
+       A visitor who already has a squad code saved starts on 'squad', so an
+       existing group is never moved without someone choosing to. */
+    const SYNC_MODES = ['org', 'squad', 'local'];
+    function syncMode() {
+        const m = store.getItem('cz-sync-mode');
+        if (SYNC_MODES.indexOf(m) >= 0) return m;
+        return (store.getItem('cz-active-squad') || '').trim() ? 'squad' : 'org';
+    }
+
+    /* The board as this device last saw it while NOT sharing, so the
+       this-device-only mode survives a reload. A shared board is never written
+       here: it lives in the database. */
+    function saveLocalInventory() {
+        try { store.setItem('cz-local-inv', JSON.stringify(inventory.slice(0, 50))); } catch (e) {}
+    }
+    function loadLocalInventory() {
+        try {
+            const a = JSON.parse(store.getItem('cz-local-inv') || '[]');
+            return Array.isArray(a) ? a.filter(i => i && i.id && i.name && i.loc) : [];
+        } catch (e) { return []; }
+    }
+
+    // Load saved squad code (legacy mode)
     const squadInput = document.getElementById('squad-code');
     squadInput.value = store.getItem('cz-active-squad') || "";
 
-    squadInput.addEventListener('input', (e) => { 
+    squadInput.addEventListener('input', (e) => {
         store.setItem('cz-active-squad', e.target.value);
         // A NEW CODE IS A DIFFERENT SQUAD. The live listener is bound to
         // one room, so it has to be re-pointed -- otherwise the tool would
         // keep showing the previous squad's board under the new code.
         try { CZCloud.detach(); if (CZCloud.active()) CZCloud.attach(); } catch (err) {}
-        if (e.target.value.length >= 4) syncWithCloud(); 
+        if (e.target.value.length >= 4) syncWithCloud();
     });
 
-    // Connection lamp. 'sync' = a read or write to the Google Sheet is in
-    // flight (amber pulse), 'ok' = it just succeeded (green), '' = idle.
+    // Connection lamp. 'sync' = a read or write is in flight (amber pulse),
+    // 'ok' = it just succeeded (green), '' = idle.
     function setLamp(state) {
         const el = document.getElementById('indicator');
         if(!el) return;
         el.className = 'conn-lamp' + (state ? ' lamp-' + state : '');
     }
 
-    /* ── OPTIONAL HUD SYNC ───────────────────────────────────────────────
-       Dormant unless someone signs in AND their squad code is a real HUD
-       code. Everything below this point is additive: the Sheet path is
-       untouched and remains the default.
-
-       THE CODE SYSTEM IS THE HUD'S. `g_XXXXXX` (crew) and `o_XXXXXX` (org),
-       checksummed, ported from crew_link.normalise_group_code /
-       normalise_org_code. A free-text squad code is still perfectly valid
-       -- it just keeps using the Sheet, because there is no HUD room to
-       address.
-    */
+    /* ── CLOUD SYNC ──────────────────────────────────────────────────────
+       One database (sc-crew-resource-finder, the Pilot Link project), two
+       places a board can live:
+         orgs/<o_code>/cz   org mode: signed in, approved member or owner
+         rooms/<key>/cz     legacy squad code: no account needed
+       Both nodes have no `.write` of their own, so a wholesale overwrite is
+       refused; writes are per item, timer and field, and `on('value')`
+       brings a squadmate's change in well under a second. */
     const CZCloud = (function () {
         const CFG = {
             apiKey:            "AIzaSyBGFyBVTX6kDWpbY1bSkmo9fzdmkFBeQws",
@@ -1166,37 +1440,7 @@
             messagingSenderId: "583590414773",
             appId:             "1:583590414773:web:1013f80e39ca36f06671fc"
         };
-        const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-        const CODE_LEN = 5;
-        let db = null, user = null;
-
-        function checkChar(body) {
-            let total = 0;
-            for (let i = 0; i < body.length; i++) {
-                const idx = ALPHABET.indexOf(body[i]);
-                if (idx < 0) return null;
-                total += (i + 1) * idx;
-            }
-            return ALPHABET[total % ALPHABET.length];
-        }
-
-        /* Returns 'g_XXXXXX' / 'o_XXXXXX', or null for anything that is not
-           a HUD code -- including a perfectly good free-text squad name,
-           which is why null means "use the Sheet" and never "error". */
-        function normaliseCode(raw) {
-            if (!raw) return null;
-            let t = String(raw).replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-            let prefix = null;
-            if (t.charAt(0) === 'G' && t.length === CODE_LEN + 2) { prefix = 'g_'; t = t.slice(1); }
-            else if (t.charAt(0) === 'O' && t.length === CODE_LEN + 2) { prefix = 'o_'; t = t.slice(1); }
-            else return null;
-            t = t.replace(/I/g, '1').replace(/L/g, '1')
-                 .replace(/O/g, '0').replace(/U/g, 'V');
-            if (t.length !== CODE_LEN + 1) return null;
-            for (const c of t) if (ALPHABET.indexOf(c) < 0) return null;
-            if (checkChar(t.slice(0, -1)) !== t.charAt(t.length - 1)) return null;
-            return prefix + t;
-        }
+        let db = null, user = null, ready = false;
 
         function say(msg) {
             const e = document.getElementById('cz-cloud-state');
@@ -1207,123 +1451,131 @@
             return typeof firebase !== 'undefined' && firebase && firebase.initializeApp;
         }
 
-        /* The node for the current squad code, or null -- null means every
-           caller falls through to the Sheet. */
-        /* ANY squad code, not just a HUD one. The sheet this replaces
-           accepted free text and 43 squads used it, so refusing anything
-           that is not a checksummed code would lock every one of them out.
-
-           Sanitised exactly as migrate_cz_sheet.py sanitised it -- RTDB
-           forbids . $ # [ ] / in a key, so `redscar_3.9` is stored as
-           `redscar_3_9` and typing the original still finds it. */
+        /* ANY legacy squad code, not just a checksummed one. The sheet this
+           replaces accepted free text and 43 squads used it. Sanitised exactly
+           as migrate_cz_sheet.py sanitised it -- RTDB forbids . $ # [ ] / in a
+           key, so `redscar_3.9` is stored as `redscar_3_9`. */
         function roomKey(raw) {
             return String(raw || '').trim().replace(/[^0-9A-Za-z_-]/g, '_');
         }
 
+        /* The node the board lives in right now, or null for "this device
+           only". Org mode needs a signed-in, approved member; the legacy mode
+           needs only a code, exactly as before. */
         function path() {
-            // NO `user` CHECK. An account is not required to sync -- the
-            // squad code is the credential, exactly as it was in the sheet.
             if (!db) return null;
-            const key = roomKey((document.getElementById('squad-code') || {}).value);
-            if (!key) return null;
-            return 'rooms/' + key + '/cz';
+            const mode = syncMode();
+            if (mode === 'squad') {
+                const key = roomKey(squadInput.value);
+                if (!key) return null;
+                return 'rooms/' + key + '/cz';
+            }
+            if (mode === 'org' && user && CZOrg.canSync()) {
+                const p = 'orgs/' + CZOrg.code() + '/cz';
+                // A board the server refused stays closed until the player
+                // retries (Use This Org) or signs in again. Without this, a
+                // refusal re-checks membership, the check says "member",
+                // the board re-attaches and is refused again, for ever.
+                return p === denied ? null : p;
+            }
+            return null;
         }
+        let denied = '';
+        function deny(p) {
+            denied = p;
+            detach();
+            say('the org board could not be opened; this device only for now');
+            setLamp('');
+            CZOrg.refresh();
+        }
+        function clearDenied() { denied = ''; }
+        function isDenied() { return !!denied; }
+        function isOrgPath(p) { return String(p || '').indexOf('orgs/') === 0; }
 
         function active() { return !!path(); }
 
         function init() {
-            if (!available()) return;
+            if (!available()) { CZUI.render(); return; }
             try {
                 if (!firebase.apps.length) firebase.initializeApp(CFG);
                 db = firebase.database();
-                const b = document.getElementById('cz-login');
-                if (b) b.style.display = '';
-                // Attach NOW, not on sign-in. Syncing does not need an
-                // account; signing in only adds attribution to writes.
+                ready = true;
+                // Legacy rooms attach NOW: they never needed an account.
                 if (active()) attach();
                 firebase.auth().onAuthStateChanged(function (u) {
                     user = u || null;
-                    if (b) b.textContent = user ? '[ LOGOUT ]' : '[ LOGIN ]';
-                    // Re-attach so subsequent writes carry (or drop) `by`.
+                    denied = '';
+                    CZOrg.onUser(user);
                     if (active()) attach(); else detach();
+                    CZUI.render();
                 });
-            } catch (err) { /* stay on the Sheet */ }
+            } catch (err) { ready = false; }
+            CZUI.render();
         }
 
         function toggle() {
-            if (!available()) return;
+            if (!available() || !ready) {
+                say('sign-in could not load here; timers stay on this device');
+                return;
+            }
             if (user) { firebase.auth().signOut(); return; }
             firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())
                 .catch(function (err) {
-                    say((err && err.code) === 'auth/unauthorized-domain'
-                        ? 'this domain is not authorised in Firebase'
-                        : ((err && err.message) || 'sign-in failed'));
+                    const code = (err && err.code) || '';
+                    say(code === 'auth/unauthorized-domain' ? 'this address is not allowed to sign in'
+                        : code === 'auth/popup-blocked' ? 'the sign-in window was blocked; allow pop-ups and try again'
+                        : code === 'auth/popup-closed-by-user' ? 'sign-in cancelled'
+                        : 'sign-in failed');
                 });
         }
 
-        /* RTDB stores inventory as an object; the tool works in an array.
-           RTDB also hands a sparse array back as an object, so both shapes
-           have to be accepted on the way in. */
-        function toArray(o) {
-            if (!o) return [];
-            if (Array.isArray(o)) return o.slice();
-            return Object.keys(o).sort().map(function (k) { return o[k]; });
-        }
-        function toObject(arr) {
-            const out = {};
-            (arr || []).forEach(function (it, i) {
-                if (!it || !it.id || !it.name || !it.loc) return;
-                out['i' + i] = {
-                    uid: String(it.uid == null ? i : it.uid).slice(0, 64),
-                    id: String(it.id).slice(0, 64),
-                    name: String(it.name).slice(0, 120),
-                    loc: String(it.loc).slice(0, 48),
-                    owner: String(it.owner || '').slice(0, 48)
-                };
-            });
-            return out;
-        }
-
-        /* ── LIVE, AND PER ITEM ──────────────────────────────────────
-           v1 wrote the whole board under a version that had to increase,
-           and polled every 15s. Both are gone:
-
-           * The node has no `.write` of its own now, so a wholesale
-             overwrite is refused outright. Writes are per item, and two
-             players touching DIFFERENT items no longer contend at all --
-             under v1 one of them was rolled back for no reason.
-           * `on('value')` replaces the poll, so a squadmate's change shows
-             up in well under a second.
-
-           A removal only propagates if it is SENT, so what the server last
-           held is tracked and anything no longer here is nulled. */
-        let ref = null, lastRemoteKeys = [], lastApplied = '';
+        let ref = null, refPath = '', lastRemoteKeys = [], lastApplied = '', sentCalib = '';
 
         function detach() {
             if (ref) { try { ref.off(); } catch (e) {} ref = null; }
+            refPath = '';
+            lastApplied = '';
         }
 
         function attach() {
-            detach();
             const p = path();
+            if (p && p === refPath && ref) return true;
+            detach();
             if (!p) return false;
+            refPath = p;
+            sentCalib = '';
             ref = db.ref(p);
+            setLamp('sync');
             ref.on('value', function (snap) {
                 const d = snap.val() || {};
                 lastRemoteKeys = Object.keys(d.inventory || {});
-                applyRemote(d);
+                applyRemote(d, isOrgPath(p));
             }, function (err) {
-                say('cloud read failed: ' + ((err && err.code) || err));
+                if (isOrgPath(p)) { deny(p); return; }
+                say('could not read the board: ' + ((err && err.code) || 'error'));
                 setLamp('');
             });
             return true;
         }
 
-        function applyRemote(d) {
-            // The listener fires on our OWN writes too. Applying those is
-            // harmless but would redraw the page on every keystroke-ish
-            // change, so skip when nothing actually differs.
-            const fingerprint = JSON.stringify([d.inventory || {}, d.timers || {}, d.vaultRef || 0]);
+        /* Org boards carry calibration reports, one per account, so a squad
+           calibrates once and everyone's hangar timer agrees. Converted to the
+           shape the local calibration code already uses. */
+        function calibFromRemote(node) {
+            const out = [];
+            Object.keys(node || {}).forEach(function (k) {
+                const r = node[k] || {};
+                if (typeof r.residue !== 'number' || typeof r.ts !== 'number') return;
+                out.push({ residue: r.residue, at: Math.floor(r.ts / 1000), by: String(r.handle || 'Op'),
+                           evt: String(r.evt || ''), uid: 'acct-' + k });
+            });
+            return out;
+        }
+
+        function applyRemote(d, isOrg) {
+            // The listener fires on our OWN writes too; skip when nothing differs.
+            const fingerprint = JSON.stringify([d.inventory || {}, d.timers || {}, d.vaultRef || 0,
+                                                isOrg ? (d.calib || {}) : 0]);
             if (fingerprint === lastApplied) { setLamp('ok'); return; }
             lastApplied = fingerprint;
 
@@ -1333,14 +1585,10 @@
                 return { uid: k, id: it.id, name: it.name || k,
                          loc: it.loc || 'Personal', owner: it.owner || 'Op' };
             });
-            /* CLEAR WHAT THIS SQUAD DOES NOT HAVE.
-               Timers live in localStorage keyed by item id alone, with no
-               squad in the key. Only ever writing the ones the new board
-               HAS would leave the previous squad's timers sitting there --
-               and push() sends every local timer, so switching codes
-               silently poured one squad's respawns into another's board.
-               Measured: opening a squad with 8 timers and then switching
-               to one with 1 wrote all 8 into the second. */
+            /* CLEAR WHAT THIS BOARD DOES NOT HAVE. Timers live in localStorage
+               keyed by item id alone, so only writing the ones the new board
+               HAS would pour the previous board's respawns into this one on
+               the next push. */
             const timers = d.timers || {};
             IDS.forEach(function (id) {
                 if (timers[id]) store.setItem('cz-' + id + '-timer', timers[id]);
@@ -1348,31 +1596,42 @@
             });
             if (d.vaultRef) store.setItem('cz-v-sync', d.vaultRef);
             else store.removeItem('cz-v-sync');
+            if (isOrg) {
+                saveCalibrations(freshCalibrations(calibFromRemote(d.calib)));
+                renderCalibration();
+            }
             renderInventory();
-            say('live — ' + inventory.length + ' item(s)');
+            updateTimers();
+            say((isOrg ? 'org board live' : 'squad board live') + ': ' + inventory.length + ' item(s)');
             setLamp('ok');
         }
 
-        /* Kept so the 15s poll and the SYNC button have something to call.
-           With the listener attached there is nothing to fetch -- saying so
-           beats pretending a round trip happened. */
+        /* The 15 s poll and the SYNC button call this. With the listener
+           attached there is nothing to fetch. A pending org request is
+           re-checked here, so the page goes live once the owner approves. */
         function pull() {
+            if (syncMode() === 'org') CZOrg.pollPending();
             if (!path()) return false;
             if (!ref) return attach();
             setLamp('ok');
             return true;
         }
 
+        function handle() {
+            return (((document.getElementById('username') || {}).value || '').trim() || 'Op').slice(0, 48);
+        }
+
         function push() {
             const p = path();
             if (!p) return false;
+            if (p !== refPath) attach();
+            const org = isOrgPath(p);
             setLamp('sync');
             const upd = {};
             const live = {};
             (inventory || []).forEach(function (it) {
                 if (!it || !it.id || !it.name || !it.loc) return;
-                // Keyed by the item key, which is what the HUD calls it --
-                // that shared key is the whole reason the two tools agree.
+                // Keyed by the item key, which is what the HUD calls it.
                 const key = String(it.name);
                 live[key] = true;
                 const row = {
@@ -1382,9 +1641,8 @@
                     owner: String(it.owner || 'Op').slice(0, 48),
                     ts: firebase.database.ServerValue.TIMESTAMP
                 };
-                // The rule pins `by` to auth.uid, so sending it while
-                // signed out fails the WHOLE write. Present means "a real
-                // account wrote this", and it cannot be forged.
+                // `by` is pinned to auth.uid by both rules. The org rule
+                // REQUIRES it; the legacy room only allows it when signed in.
                 if (user) row.by = user.uid;
                 upd['inventory/' + key] = row;
             });
@@ -1398,25 +1656,324 @@
             const vault = parseInt(store.getItem('cz-v-sync') || 0, 10);
             if (vault > 0) upd['vaultRef'] = vault;
             if (user) upd['lastBy'] = user.uid;
-            upd['lastHandle'] = ((document.getElementById('username') || {}).value
-                                 || 'Op').slice(0, 48);
+            upd['lastHandle'] = handle();
             upd['lastTs'] = firebase.database.ServerValue.TIMESTAMP;
 
+            if (org && user) {
+                // This account's own calibration report, sent once per change.
+                const me = handle();
+                const mine = freshCalibrations(loadCalibrations()).filter(r => r.by === me && String(r.uid).indexOf('acct-') !== 0);
+                const last = mine.length ? mine[mine.length - 1] : null;
+                const sig = last ? last.residue + '|' + last.evt + '|' + last.at : (CZCloud._clearCalib ? 'clear' : sentCalib);
+                if (sig !== sentCalib) {
+                    if (last) {
+                        upd['calib/' + user.uid] = { residue: Math.round(last.residue) % CONFIG.CYCLE_LENGTH_SEC,
+                                                     evt: last.evt, handle: me.slice(0, 40),
+                                                     ts: firebase.database.ServerValue.TIMESTAMP };
+                    } else {
+                        upd['calib/' + user.uid] = null;
+                    }
+                    sentCalib = sig;
+                }
+                CZCloud._clearCalib = false;
+            }
+
             db.ref(p).update(upd).then(function () {
-                say('live — ' + (inventory || []).length + ' item(s)');
+                say((org ? 'org board live' : 'squad board live') + ': ' + (inventory || []).length + ' item(s)');
                 setLamp('ok');
             }).catch(function (err) {
-                // There is no version to lose a race over any more, so this
-                // is a genuine failure rather than a squadmate being faster.
+                if (org) { deny(p); return; }
                 say('save failed: ' + ((err && err.code) || err));
                 setLamp('');
             });
             return true;
         }
 
-        return { init: init, toggle: toggle, active: active, pull: pull,
-                 push: push, attach: attach, detach: detach,
-                 normaliseCode: normaliseCode };
+        return { init: init, toggle: toggle, active: active, pull: pull, push: push,
+                 attach: attach, detach: detach, say: say, isOrgPath: isOrgPath, path: path,
+                 user: function () { return user; }, db: function () { return db; },
+                 clearDenied: clearDenied, isDenied: isDenied,
+                 ready: function () { return ready; }, _clearCalib: false };
+    })();
+
+    /* ── ORG (PILOT LINK) ────────────────────────────────────────────────
+       The live org model, through CSGOrg (hangar-import/org_core.js, inlined
+       at build time): orgs/<code>/meta/owner, members/<uid>, requests/<uid>.
+       Create, ask to join by code, owner approves. The uid always comes from
+       the signed-in account, never from a link or a form. */
+    const CZOrg = (function () {
+        const KEY = 'cz-org-code';
+        let code = '', info = null, api = null, user = null, stopRequests = null, busy = false;
+
+        function el(id) { return document.getElementById(id); }
+        function status(msg, tone) {
+            const e = el('org-status');
+            if (!e) return;
+            e.textContent = msg || '';
+            e.className = 'sync-note' + (tone ? ' is-' + tone : '');
+        }
+        function myName() {
+            return ((el('username') || {}).value || '').trim();
+        }
+        function canSync() { return !!(info && code && (info.role === 'owner' || info.role === 'member')); }
+
+        function setCode(c) {
+            code = c || '';
+            if (code) store.setItem(KEY, code); else store.removeItem(KEY);
+            const inp = el('org-code');
+            if (inp) inp.value = code ? CSGOrg.show(code) : '';
+        }
+
+        /* Where an org code comes from, in order: an invite link on this page,
+           this device, then the org saved in the player's My Hangar record
+           (META field 7 of hauling/users/<uid>/hangar sc_hangar; read only). */
+        /* One read of the player's My Profile & Hangar record
+           (hauling/users/<uid>/hangar/data, the player's own, read only):
+             profile_name   the name set on the profile page (rule caps it at 40)
+             sc_hangar      META field 7 is the org code, written by block 05
+           Never written from here. */
+        function fromAccount(u) {
+            const none = { org: null, name: '' };
+            try {
+                return CZCloud.db().ref('hauling/users/' + u.uid + '/hangar/data').once('value').then(function (s) {
+                    const d = s.val() || {};
+                    const v = String(d.sc_hangar || '');
+                    const meta = v.indexOf('h1;') === 0 ? (v.split(';')[1] || '').split('|') : [];
+                    return { org: meta[6] ? CSGOrg.normalise('O' + meta[6]) : null,
+                             name: CSGOrg.memberName(d.profile_name || '') === 'Member' ? '' : CSGOrg.memberName(d.profile_name || '') };
+                }, function () { return none; });
+            } catch (e) { return Promise.resolve(none); }
+        }
+
+        /* USER_NAME follows the account: signed in with a profile name, the
+           field shows that name and is locked; it is changed on the profile
+           page. Signed out, or with no name set there, the player types it. */
+        let profileName = '', nameSynced = false;
+        function applyProfileName(name) {
+            profileName = name || '';
+            const f = el('username'), note = el('name-note');
+            if (!f) return;
+            if (profileName) {
+                f.value = profileName;
+                f.readOnly = true;
+                f.setAttribute('aria-describedby', 'name-note');
+            } else {
+                f.readOnly = false;
+                f.value = store.getItem('cz-username') || f.value;
+            }
+            if (note) {
+                note.hidden = !user;
+                const t = el('name-note-text');
+                if (t) t.textContent = profileName
+                    ? 'Your name comes from your My Profile & Hangar page. Change it there.'
+                    : 'Set your name on My Profile & Hangar and it fills in here and in the other tools.';
+            }
+        }
+        /* An org member's row carries a name too; bring it in line with the
+           profile name once per sign-in (the rules let a member rewrite their
+           own row, name and ts only). */
+        function syncMemberName() {
+            if (nameSynced || !profileName || !api || !info) return;
+            if (info.role !== 'member' ? info.role !== 'owner' : false) return;
+            nameSynced = true;
+            api.setMyName(code, profileName).catch(function () {});
+        }
+
+        function onUser(u) {
+            user = u;
+            info = null;
+            if (stopRequests) { stopRequests(); stopRequests = null; }
+            nameSynced = false;
+            if (!u || typeof CSGOrg === 'undefined') { api = null; applyProfileName(''); CZUI.render(); return; }
+            api = CSGOrg.api(CZCloud.db(), u.uid, firebase.database.ServerValue.TIMESTAMP);
+            const invite = CSGOrg.fromHash(location.hash);
+            const saved = CSGOrg.normalise(store.getItem(KEY));
+            if (invite) setCode(invite);
+            else if (saved) setCode(saved);
+            if (!code) status('Looking for the org on your account…');
+            fromAccount(u).then(function (acct) {
+                if (user !== u) return;
+                applyProfileName(acct.name);
+                if (code) { refresh(); return; }
+                if (acct.org) { setCode(acct.org); refresh(); }
+                else { status('Enter your org code, or create an org for your group.'); CZUI.render(); }
+            });
+        }
+
+        function refresh() {
+            if (!api || !code) { CZUI.render(); return Promise.resolve(); }
+            const asked = code;
+            return api.resolve(code).then(function (r) {
+                if (asked !== code) return;
+                const wasSharing = CZCloud.active();
+                info = r;
+                if (r.role === 'owner' ? false : !!stopRequests) { stopRequests(); stopRequests = null; }
+                if (r.role === 'owner' ? !stopRequests : false) {
+                    stopRequests = api.watch(code, 'requests', drawRequests);
+                }
+                const name = r.name ? r.name + ' (' + CSGOrg.show(code) + ')' : CSGOrg.show(code);
+                if ((r.role === 'owner' || r.role === 'member') ? CZCloud.isDenied() : false) status('You are in ' + name + ', but its board could not be opened. Press Use This Org to try again.', 'warn');
+                else if (r.role === 'owner') status('Sharing the board with ' + name + '. You own this org.', 'good');
+                else if (r.role === 'member') status('Sharing the board with ' + name + '.', 'good');
+                else if (r.role === 'pending') status('Waiting for the owner of ' + name + ' to approve you. This page checks every 15 seconds.', 'warn');
+                else if (r.role === 'unclaimed') status('No org uses the code ' + CSGOrg.show(code) + ' yet. Check the code, or create a new org.', 'warn');
+                else status('You are not in ' + name + '. Press Use This Org to ask to join.', 'warn');
+                syncMemberName();
+                if (CZCloud.active()) CZCloud.attach();
+                else {
+                    CZCloud.detach();
+                    // Lost access (removed, or a different code): stop showing
+                    // the org's board and go back to what this device holds.
+                    if (wasSharing) { inventory = loadLocalInventory(); renderInventory(); updateTimers(); setLamp(''); }
+                }
+                CZUI.render();
+            }, function () {
+                status('Could not read that org. Check your connection and try again.', 'warn');
+                CZUI.render();
+            });
+        }
+
+        function pollPending() {
+            if (busy) return;
+            if (info && info.role === 'pending') refresh();
+        }
+
+        function needName() {
+            if (myName()) return false;
+            status('Type the name your org sees into USER_NAME first, or set it on My Profile & Hangar.', 'warn');
+            const u = el('username'); if (u) u.focus();
+            return true;
+        }
+
+        function join() {
+            if (!api) { status('Sign in first.', 'warn'); return; }
+            const c = CSGOrg.normalise((el('org-code') || {}).value);
+            if (!c) { status('That is not an org code. A code is six letters and numbers, like 7K2Q9F.', 'warn'); return; }
+            CZCloud.clearDenied();
+            if (c !== code) { info = null; CZCloud.detach(); }
+            setCode(c);
+            busy = true;
+            let noName = false;
+            api.resolve(c).then(function (r) {
+                if (r.role !== 'none') return null;
+                if (needName()) { noName = true; info = r; return null; }
+                return api.request(c, myName());
+            }).then(function () {
+                busy = false;
+                // Keep the "type your name first" message on screen.
+                if (noName) { CZUI.render(); return null; }
+                return refresh();
+            }, function () {
+                busy = false;
+                status('Could not ask to join. Check your connection and try again.', 'warn');
+            });
+        }
+
+        function create() {
+            if (!api) { status('Sign in first.', 'warn'); return; }
+            if (needName()) return;
+            const name = CSGOrg.orgName(prompt('Name your org (optional, up to 48 characters):', '') || '');
+            const fresh = CSGOrg.newCode(function (n) { const b = new Uint8Array(n); crypto.getRandomValues(b); return b; });
+            busy = true;
+            CZCloud.detach();
+            api.create(fresh, name, myName()).then(function () {
+                busy = false;
+                setCode(fresh);
+                return refresh();
+            }, function () {
+                busy = false;
+                status('Could not create the org. Try again.', 'warn');
+            });
+        }
+
+        function drawRequests(node) {
+            const box = el('org-requests'), list = el('org-request-list');
+            if (!box || !list) return;
+            const people = CSGOrg.people(node || {}, info ? info.owner : '');
+            list.textContent = '';
+            people.forEach(function (p) {
+                const li = document.createElement('li');
+                const n = document.createElement('span'); n.textContent = p.name;
+                const yes = document.createElement('button'); yes.type = 'button'; yes.className = 'btn-mini'; yes.textContent = 'APPROVE';
+                yes.setAttribute('aria-label', 'Approve ' + p.name);
+                yes.addEventListener('click', function () { api.approve(code, p.uid, p.name).catch(function () { status('Approve failed.', 'warn'); }); });
+                const no = document.createElement('button'); no.type = 'button'; no.className = 'btn-mini'; no.textContent = 'DECLINE';
+                no.setAttribute('aria-label', 'Decline ' + p.name);
+                no.addEventListener('click', function () { api.decline(code, p.uid).catch(function () { status('Decline failed.', 'warn'); }); });
+                li.appendChild(n); li.appendChild(yes); li.appendChild(no);
+                list.appendChild(li);
+            });
+            box.hidden = people.length === 0;
+        }
+
+        function inviteLink() {
+            return code ? CSGOrg.inviteLink(location.href, code) : '';
+        }
+        function copyInvite() {
+            const i = el('org-invite');
+            if (!i) return;
+            i.select();
+            try {
+                if (navigator.clipboard) navigator.clipboard.writeText(i.value);
+                else document.execCommand('copy');
+                status('Invite link copied. Anyone who opens it can ask to join; you approve them here.', 'good');
+            } catch (e) {}
+        }
+
+        return { onUser: onUser, refresh: refresh, pollPending: pollPending, join: join, create: create,
+                 copyInvite: copyInvite, canSync: canSync, inviteLink: inviteLink,
+                 code: function () { return code; }, info: function () { return info; } };
+    })();
+
+    /* ── WHAT THE HEADER SHOWS ───────────────────────────────────────── */
+    const CZUI = (function () {
+        function el(id) { return document.getElementById(id); }
+        function render() {
+            const mode = syncMode();
+            document.querySelectorAll('input[name="cz-mode"]').forEach(function (r) { r.checked = r.value === mode; });
+            el('panel-org').hidden = mode !== 'org';
+            el('panel-squad').hidden = mode !== 'squad';
+            const cfg = document.querySelector('.db-config-block');
+            if (cfg) cfg.hidden = mode !== 'squad';
+            const u = CZCloud.user();
+            el('org-signed-out').hidden = !!u;
+            el('org-signed-in').hidden = !u;
+            if (u) {
+                el('cz-who').textContent = u.displayName || u.email || 'your account';
+            }
+            const info = CZOrg.info();
+            const owner = !!(u && info && info.role === 'owner');
+            el('org-invite-row').hidden = !owner;
+            if (owner) el('org-invite').value = CZOrg.inviteLink();
+            if (!owner) el('org-requests').hidden = true;
+            if (!CZCloud.active()) {
+                if (mode === 'local') CZCloud.say('this device only');
+                else if (mode === 'org' && typeof firebase === 'undefined') CZCloud.say('sign-in could not load; this device only');
+                else if (mode === 'org' && !u) CZCloud.say('sign in to share with your org; this device only for now');
+                else if (mode === 'org') CZCloud.say('not sharing yet; this device only');
+                else CZCloud.say('type a squad code to share');
+            }
+        }
+        function setMode(m) {
+            if (SYNC_MODES.indexOf(m) < 0) return;
+            const was = CZCloud.active();
+            store.setItem('cz-sync-mode', m);
+            CZCloud.detach();
+            if (!CZCloud.active()) {
+                // Back to this device: show what this device last had.
+                if (was) { inventory = loadLocalInventory(); renderInventory(); updateTimers(); }
+                setLamp('');
+            } else {
+                CZCloud.attach();
+            }
+            render();
+        }
+        document.querySelectorAll('input[name="cz-mode"]').forEach(function (r) {
+            r.addEventListener('change', function () { if (r.checked) setMode(r.value); });
+        });
+        const oc = el('org-code');
+        if (oc) oc.addEventListener('keydown', function (e) { if (e.key === 'Enter') CZOrg.join(); });
+        return { render: render, setMode: setMode };
     })();
 
     function syncWithCloud() {
@@ -1432,7 +1989,7 @@
             if (cloudVersion > currentVersion || currentVersion === 0) {
                 currentVersion = cloudVersion;
                 store.setItem('cz-version', currentVersion);
-                inventory = d.inventory || []; 
+                inventory = d.inventory || [];
                 IDS.forEach(id => { if(d[id]) store.setItem(`cz-${id}-timer`, d[id]); });
                 if(d.vaultRef) store.setItem('cz-v-sync', d.vaultRef);
                 // Merge the squad's calibration reports with our own. Deduped
@@ -1446,7 +2003,7 @@
                     saveCalibrations(freshCalibrations(Object.keys(seen).map(k => seen[k])));
                     renderCalibration();
                 }
-                renderInventory(); 
+                renderInventory();
             }
             setLamp('ok');
             setTimeout(() => setLamp(''), 2000);
@@ -1472,8 +2029,8 @@
         const i = document.createElement('input'); i.name = 'payload'; i.value = JSON.stringify(body);
         f.appendChild(i);
         if(!document.getElementById('h_ifr')) { const ifr = document.createElement('iframe'); ifr.name = 'h_ifr'; ifr.id = 'h_ifr'; ifr.style.display = 'none'; document.body.appendChild(ifr); }
-        document.body.appendChild(f); f.submit(); 
-        renderInventory(); 
+        document.body.appendChild(f); f.submit();
+        renderInventory();
         // The POST goes into a hidden iframe, so there is no readable response
         // to confirm against -- the write is treated as done when the lock
         // lifts, and the lamp flashes green then settles.
@@ -1484,29 +2041,31 @@
         }, 4000);
     }
 
-    /* THE TWO ENTRY POINTS, WRAPPED. If HUD sync is not active these call
-       straight through to the original Google Sheet implementations, which
-       are untouched above. */
+    /* THE TWO ENTRY POINTS, WRAPPED. Org and legacy boards go to the
+       database. The Google Sheet originals above run only in legacy mode
+       when the Firebase SDK itself failed to load (the sheet was retired on
+       2026-08-27, when its 43 squads moved to rooms/<code>/cz). Anything not
+       shared is saved on this device, so the this-device-only board and the
+       signed-out timer survive a reload. */
     (function () {
         const _sync = syncWithCloud, _push = pushState;
-        // THE GOOGLE SHEET IS RETIRED. Its 43 squads were migrated into
-        // Firebase on 2026-08-27 and nothing reads the sheet any more, so
-        // falling back to it would write somewhere nobody looks. The
-        // originals are kept only for the case where the Firebase SDK
-        // itself failed to load, which would otherwise leave the tool with
-        // no sync at all.
         syncWithCloud = function () {
-            try { if (CZCloud.active() && CZCloud.pull()) return; } catch (e) {}
-            if (typeof firebase === 'undefined') return _sync.apply(this, arguments);
+            const mode = syncMode();
+            if (mode === 'local') return;
+            try { if (CZCloud.pull()) return; } catch (e) {}
+            if (mode === 'squad' && typeof firebase === 'undefined') return _sync.apply(this, arguments);
         };
         pushState = function () {
-            try { if (CZCloud.active() && CZCloud.push()) return; } catch (e) {}
-            if (typeof firebase === 'undefined') return _push.apply(this, arguments);
+            const mode = syncMode();
+            try { if (mode !== 'local' && CZCloud.active() && CZCloud.push()) { renderInventory(); return; } } catch (e) {}
+            if (mode === 'squad' && typeof firebase === 'undefined') return _push.apply(this, arguments);
+            saveLocalInventory();
+            renderInventory();
         };
     })();
 
     window.addEventListener('load', function () {
-        setTimeout(function () { try { CZCloud.init(); } catch (e) {} }, 0);
+        setTimeout(function () { try { CZCloud.init(); } catch (e) { CZUI.render(); } }, 0);
     });
 
     function personalTurnIn() {
@@ -1562,13 +2121,32 @@
     }
 
     function renderInventory() {
+        // Built with DOM calls, never innerHTML: names and holders arrive from
+        // a shared board (a legacy squad room takes writes from anyone with the
+        // code), so they are text, not markup.
         ['Personal', 'Checkmate', 'Orbit', 'Ruin'].forEach(loc => {
             const container = document.getElementById(`inv-${loc}`);
             const items = inventory.filter(i => i.loc === loc);
-            container.innerHTML = `<span class="loc-title">${loc === 'Personal' ? 'OPERATOR_INV' : loc.toUpperCase()}</span>`;
+            container.textContent = '';
+            const title = document.createElement('span'); title.className = 'loc-title';
+            title.textContent = loc === 'Personal' ? 'OPERATOR_INV' : loc.toUpperCase();
+            container.appendChild(title);
             items.forEach(item => {
                 const div = document.createElement('div'); div.className = 'inv-item'; div.style.borderLeftColor = getLocColor(loc);
-                div.innerHTML = `<div>${item.name}<br><small style="color:#555">BY: ${item.owner}</small></div><div style="display:flex; gap:3px;"><button class="btn-mini" onclick="moveItem('${item.uid}')">MOVE</button><button class="btn-mini" style="color:var(--error-red)" onclick="dropItem('${item.uid}')">X</button></div>`;
+                const left = document.createElement('div');
+                left.appendChild(document.createTextNode(String(item.name)));
+                left.appendChild(document.createElement('br'));
+                const by = document.createElement('small'); by.style.color = '#8f8f8f'; by.textContent = 'BY: ' + String(item.owner);
+                left.appendChild(by);
+                const btns = document.createElement('div'); btns.style.display = 'flex'; btns.style.gap = '3px';
+                const mv = document.createElement('button'); mv.className = 'btn-mini'; mv.type = 'button'; mv.textContent = 'MOVE';
+                mv.setAttribute('aria-label', 'Move ' + item.name);
+                mv.addEventListener('click', () => moveItem(String(item.uid)));
+                const x = document.createElement('button'); x.className = 'btn-mini'; x.type = 'button'; x.textContent = 'X';
+                x.style.color = 'var(--error-red)'; x.setAttribute('aria-label', 'Turn in ' + item.name);
+                x.addEventListener('click', () => dropItem(String(item.uid)));
+                btns.appendChild(mv); btns.appendChild(x);
+                div.appendChild(left); div.appendChild(btns);
                 container.appendChild(div);
             });
         });
@@ -1676,6 +2254,18 @@
     }
 
     // --- EXECUTION START ---
+    // A typed name is kept on this device for signed-out use. Signed in with a
+    // profile name, the field is locked to the account's name instead.
+    (function () {
+        const f = document.getElementById('username');
+        if (!f) return;
+        if (!f.value) f.value = store.getItem('cz-username') || '';
+        f.addEventListener('input', function () { if (!f.readOnly) store.setItem('cz-username', f.value.slice(0, 48)); });
+    })();
+    // What this device last had while not sharing; a shared board replaces it
+    // the moment it attaches.
+    inventory = loadLocalInventory();
+    CZUI.render();
     renderInventory();
     renderCalibration();
     updateTimers(); // Run once immediately
@@ -1692,8 +2282,10 @@
 
     <h2>How to use this contested zone tool</h2>
     <ol>
-        <li><strong>Agree a squad code.</strong> Any word your group shares. Everyone types the same one into
-            SQUAD_CODE and the board syncs between you automatically.</li>
+        <li><strong>Share the board with your org.</strong> Pick My Org, sign in with Pilot Link and enter your
+            org code, or create an org and send your group the invite link. The org owner approves each member,
+            so only your org sees the board. Groups still on an old squad code can pick Legacy Squad Code and
+            keep using it.</li>
         <li><strong>Put your name in USER_NAME.</strong> Anything you pick up is tagged with it, so the group
             can see who is holding which comp board.</li>
         <li><strong>Hit COLLECT when you grab something.</strong> That starts the respawn timer for that spot
@@ -1788,7 +2380,7 @@
   "name": "How to run a Star Citizen contested zone with a squad",
   "description": "Coordinate comp board collection and Executive Hangar timing across a group using a shared live board.",
   "step": [
-    { "@type": "HowToStep", "name": "Agree a squad code", "text": "Everyone in the group types the same squad code so the board syncs between all of you." },
+    { "@type": "HowToStep", "name": "Share the board with your org", "text": "Pick My Org, sign in with Pilot Link and enter your org code, or create an org and send your group the invite link. The org owner approves each member, so only your org sees the board. Groups still on an old squad code can pick Legacy Squad Code and keep using it." },
     { "@type": "HowToStep", "name": "Set your name", "text": "Enter a user name so every item you collect is tagged with who is carrying it." },
     { "@type": "HowToStep", "name": "Log collections", "text": "Press COLLECT when you pick up a comp board or supervisor key to start that spot's respawn timer." },
     { "@type": "HowToStep", "name": "Track handoffs", "text": "Use MOVE when you pass an item to someone else or stash it, so the board shows where it really is." },
