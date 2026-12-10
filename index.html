@@ -1702,7 +1702,7 @@
        Create, ask to join by code, owner approves. The uid always comes from
        the signed-in account, never from a link or a form. */
     const CZOrg = (function () {
-        const KEY = 'cz-org-code';
+        const KEY = 'cz-org-code', SHARED_KEY = 'csg_wikelo_org_v1';
         let code = '', info = null, api = null, user = null, stopRequests = null, busy = false;
 
         function el(id) { return document.getElementById(id); }
@@ -1720,6 +1720,9 @@
         function setCode(c) {
             code = c || '';
             if (code) store.setItem(KEY, code); else store.removeItem(KEY);
+            // Same browser key My Hangar and Wikelo Org Sync use on citizen-starter-guide.com,
+            // so the three pages open on the same org.
+            if (code) store.setItem(SHARED_KEY, code);
             const inp = el('org-code');
             if (inp) inp.value = code ? CSGOrg.show(code) : '';
         }
@@ -1786,17 +1789,22 @@
             nameSynced = false;
             if (!u || typeof CSGOrg === 'undefined') { api = null; applyProfileName(''); CZUI.render(); return; }
             api = CSGOrg.api(CZCloud.db(), u.uid, firebase.database.ServerValue.TIMESTAMP);
+            /* Which org, in order: an invite link opened just now; the org bound to the
+               account (My Profile & Hangar, any device); the org My Hangar or Wikelo Org
+               Sync last used in this browser; the one this page last used. */
             const invite = CSGOrg.fromHash(location.hash);
-            const saved = CSGOrg.normalise(store.getItem(KEY));
             if (invite) setCode(invite);
-            else if (saved) setCode(saved);
-            if (!code) status('Looking for the org on your account…');
+            else status('Looking for the org on your account…');
             fromAccount(u).then(function (acct) {
                 if (user !== u) return;
                 applyProfileName(acct.name);
+                if (!invite) {
+                    const pick = acct.org || CSGOrg.normalise(store.getItem(SHARED_KEY)) || CSGOrg.normalise(store.getItem(KEY));
+                    if (pick) setCode(pick);
+                }
                 if (code) { refresh(); return; }
-                if (acct.org) { setCode(acct.org); refresh(); }
-                else { status('Enter your org code, or create an org for your group.'); CZUI.render(); }
+                status('Enter your org code, or create an org for your group.');
+                CZUI.render();
             });
         }
 
